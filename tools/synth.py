@@ -1,0 +1,245 @@
+"""Makes human-like mouse gestures for training, with the sigma-lognormal model of hand movement
+(Plamondon's kinematic theory): a movement is a sum of overlapping strokes, each with a lognormal
+speed profile, moving along a circular arc from a start direction to an end direction.
+
+Shaped after real recordings: the hand flows into the letter from wherever it was (usually no rest
+before), letters vary a lot in size, slant and roundness, and often end with a small flick.
+
+    python tools/synth.py demo <out.png>      draws a grid of examples of every kind
+"""
+import math
+import sys
+
+import numpy as np
+
+DT = 8.0  # ms between mouse samples (about 125 Hz)
+
+KINDS = [
+    "letterC", "letterV", "letterX", "letterD", "chevronLeft", "chevronRight",
+    "shakeHorizontal", "shakeVertical", "circleCounterClockwise", "circleClockwise",
+]
+
+
+def stroke_velocity(t, t0, mu, sigma):
+    """Lognormal speed profile, normalised to cover unit distance."""
+    x = t - t0
+    out = np.zeros_like(t)
+    m = x > 1e-6
+    xm = x[m]
+    out[m] = np.exp(-((np.log(xm) - mu) ** 2) / (2 * sigma**2)) / (sigma * math.sqrt(2 * math.pi) * xm)
+    return out
+
+
+def render(strokes, t_end, rng):
+    """strokes: list of dict(t0, mu, sigma, D, th0, th1). Returns (t, x, y) arrays, time in ms."""
+    t = np.arange(0.0, t_end, DT) / 1000.0
+    t = t + rng.uniform(-0.6, 0.6, size=t.shape) / 1000.0  # sampling jitter
+    t.sort()
+    vx = np.zeros_like(t)
+    vy = np.zeros_like(t)
+    for s in strokes:
+        v = stroke_velocity(t, s["t0"], s["mu"], s["sigma"]) * s["D"]
+        # fraction of the stroke done so far, from the lognormal CDF, sets the direction on the arc
+        x = np.maximum(t - s["t0"], 1e-9)
+        from math import erf
+        frac = 0.5 * (1 + np.vectorize(erf)((np.log(x) - s["mu"]) / (s["sigma"] * math.sqrt(2))))
+        th = s["th0"] + (s["th1"] - s["th0"]) * frac
+        vx += v * np.cos(th)
+        vy += v * np.sin(th)
+    dt = np.diff(t, prepend=t[0])
+    x = np.cumsum(vx * dt)
+    y = np.cumsum(vy * dt)
+    return t * 1000.0, x, y
+
+
+def arc_length_for(chord, sweep):
+    """Length of an arc whose chord is `chord` and which turns by `sweep` radians."""
+    s = abs(sweep)
+    if s < 1e-3:
+        return chord
+    return chord * (s / 2) / math.sin(s / 2) if s < 2 * math.pi - 1e-3 else chord * 4
+
+
+def make_stroke(t0, dur, D, th0, th1, rng):
+    """A stroke lasting about `dur` seconds (from start to near-stop)."""
+    sigma = rng.uniform(0.18, 0.38)
+    # lognormal: most of the movement happens within exp(mu +- 2 sigma); pick mu so that spans dur
+    mu = math.log(dur / (2 * math.sinh(2 * sigma)))
+    return dict(t0=t0, mu=mu, sigma=sigma, D=D, th0=th0, th1=th1)
+
+
+def deg(a):
+    return a * math.pi / 180
+
+
+def letter_plan(kind, rng):
+    """Returns a list of (direction_start_deg, direction_end_deg, relative_length) for the letter.
+    Screen y points down: 0 = right, 90 = down, 180 = left, -90 = up."""
+    j = lambda s: rng.normal(0, s)
+    if kind == "letterC":
+        sweep = rng.uniform(200, 300)
+        start = 180 + rng.uniform(5, 45)  # heading left and a bit up at first
+        n = rng.integers(1, 3)
+        if n == 1:
+            return [(start, start - sweep, 1.0)]
+        mid = start - sweep * rng.uniform(0.4, 0.6)
+        return [(start, mid, 0.5), (mid, start - sweep, 0.5)]
+    if kind == "letterV":
+        a = 60 + j(12)
+        b = -60 + j(12)
+        return [(a + j(4), a + j(6), 1.0), (b + j(6), b + j(6), rng.uniform(0.8, 1.25))]
+    if kind == "chevronLeft":
+        a = 155 + j(12)
+        b = 25 + j(12)
+        return [(a + j(4), a + j(6), 1.0), (b + j(6), b + j(6), rng.uniform(0.8, 1.25))]
+    if kind == "chevronRight":
+        a = 25 + j(12)
+        b = 155 + j(12)
+        return [(a + j(4), a + j(6), 1.0), (b + j(6), b + j(6), rng.uniform(0.8, 1.25))]
+    if kind == "letterX":
+        mirror = rng.random() < 0.3
+        a, c = (45 + j(10), 135 + j(10)) if not mirror else (135 + j(10), 45 + j(10))
+        up = -90 + j(12)
+        L = 1.0
+        return [(a, a + j(5), L * 1.41), (up, up + j(5), L * rng.uniform(0.8, 1.1)), (c, c + j(5), L * 1.41)]
+    if kind == "letterD":
+        stem = 90 + j(8)
+        sweep = rng.uniform(150, 230)
+        return [(stem, stem + j(4), 1.0), (rng.uniform(-20, 20), rng.uniform(-20, 20) - sweep, rng.uniform(1.3, 2.0))]
+    if kind in ("shakeHorizontal", "shakeVertical"):
+        base = 0 if kind == "shakeHorizontal" else 90
+        base += j(12)
+        n = int(rng.integers(6, 11))
+        return [(base + 180 * (i % 2) + j(8),) * 2 + (rng.uniform(0.7, 1.3),) for i in range(n)]
+    if kind in ("circleCounterClockwise", "circleClockwise"):
+        sign = -1 if kind == "circleCounterClockwise" else 1
+        turns = rng.uniform(1.9, 3.0)
+        start = rng.uniform(-180, 180)
+        n = int(math.ceil(turns * 2))
+        per = 360 * turns / n
+        return [(start + sign * per * i, start + sign * per * (i + 1), 1.0) for i in range(n)]
+    raise ValueError(kind)
+
+
+def gesture(kind, rng, scale=1.0, travel=True):
+    """One gesture as (t, x, y) int arrays, with a travel-in before and a rest after (no samples)."""
+    plan = letter_plan(kind, rng)
+    shake = kind.startswith("shake")
+    size = rng.uniform(25, 90) if shake else rng.uniform(40, 250)
+    size *= scale
+    speed = rng.uniform(0.6, 1.6)  # overall tempo
+    strokes = []
+    t = 0.0
+    if travel:
+        # flow in from somewhere: one stroke ending at the letter's start, overlapping it (no rest)
+        dist = rng.uniform(30, 400) * scale
+        th = rng.uniform(-math.pi, math.pi)
+        dur = rng.uniform(0.2, 0.6)
+        strokes.append(make_stroke(0.0, dur, dist, th, th + deg(rng.normal(0, 25)), rng))
+        rest = rng.random() < 0.25
+        t = dur * (rng.uniform(1.1, 1.5) if rest else rng.uniform(0.75, 1.0))
+    for (a, b, rel) in plan:
+        sweep = deg(b - a)
+        D = size * rel * (arc_length_for(1.0, sweep) if not shake else 1.0)
+        if kind.startswith("circle"):
+            D = size * math.pi * abs(b - a) / 360
+        dur = (0.16 + 0.0016 * D / scale) / speed
+        if shake:
+            dur = rng.uniform(0.07, 0.13) / speed
+        strokes.append(make_stroke(t, dur, D, deg(a), deg(b), rng))
+        # the next stroke starts before this one ends: smooth corners (shakes barely overlap, or they cancel out)
+        t += dur * (rng.uniform(0.9, 1.05) if shake else rng.uniform(0.65, 0.9))
+    if rng.random() < 0.4 and not shake:
+        # end flick: a short stroke, often upward or continuing the last direction
+        th = deg(rng.choice([-90, rng.uniform(-180, 180)]))
+        strokes.append(make_stroke(t, rng.uniform(0.06, 0.15), size * rng.uniform(0.05, 0.18), th, th, rng))
+        t += 0.1
+    t_end = (t + 0.35) * 1000
+    tt, x, y = render(strokes, t_end, rng)
+    letter_start = strokes[1]["t0"] * 1000 if travel else 0.0
+    # drop the tail where the hand has stopped (the mouse sends nothing while still)
+    sp = np.hypot(np.diff(x, prepend=x[0]), np.diff(y, prepend=y[0]))
+    keep = np.nonzero(sp > 0.35)[0]
+    last = keep[-1] + 1 if len(keep) else len(tt)
+    tt, x, y = tt[:last], x[:last], y[:last]
+    # pixels: the mouse reports whole pixels, and repeated positions are not sent
+    xi, yi = np.round(x).astype(int), np.round(y).astype(int)
+    m = np.ones(len(xi), bool)
+    m[1:] = (np.diff(xi) != 0) | (np.diff(yi) != 0)
+    gesture.letter_start = letter_start  # when the letter itself begins (ms), for labelling
+    return tt[m].astype(np.int64), xi[m], yi[m]
+
+
+def ordinary(rng, seconds=20.0, scale=1.0):
+    """Everyday pointing: aimed moves between targets with small corrections, hovering, back-and-forth,
+    and rests of various lengths. Used as "nothing" until real recordings are available."""
+    strokes = []
+    t = 0.0
+    while t < seconds:
+        r = rng.random()
+        dist = float(np.exp(rng.uniform(math.log(20), math.log(900)))) * scale
+        th = rng.uniform(-math.pi, math.pi)
+        bend = deg(rng.normal(0, 25))
+        dur = 0.15 + 0.12 * math.log2(1 + dist / (8 * scale)) * rng.uniform(0.7, 1.3)
+        if r < 0.15:
+            # back and forth between two places
+            for k in range(int(rng.integers(2, 5))):
+                a = th + math.pi * (k % 2)
+                strokes.append(make_stroke(t, dur, dist, a, a + bend, rng))
+                t += dur * rng.uniform(0.7, 1.3)
+        elif r < 0.25:
+            # hovering / small nudges while reading
+            for _ in range(int(rng.integers(2, 6))):
+                a = rng.uniform(-math.pi, math.pi)
+                d = rng.uniform(3, 25) * scale
+                strokes.append(make_stroke(t, rng.uniform(0.08, 0.2), d, a, a, rng))
+                t += rng.uniform(0.08, 0.35)
+        else:
+            # an aimed move, often with an overshoot or a correction at the end
+            strokes.append(make_stroke(t, dur, dist, th, th + bend, rng))
+            t += dur * rng.uniform(0.6, 0.95)
+            for _ in range(int(rng.choice([0, 0, 1, 1, 2]))):
+                a = th + rng.normal(0, 0.8) + (math.pi if rng.random() < 0.5 else 0)
+                d = dist * rng.uniform(0.03, 0.15)
+                cd = rng.uniform(0.1, 0.25)
+                strokes.append(make_stroke(t, cd, d, a, a, rng))
+                t += cd * rng.uniform(0.6, 1.1)
+        t += float(rng.choice([rng.uniform(0.0, 0.12), rng.uniform(0.13, 0.6), rng.uniform(0.6, 3.0)]))
+    tt, x, y = render(strokes, (t + 0.3) * 1000, rng)
+    sp = np.hypot(np.diff(x, prepend=x[0]), np.diff(y, prepend=y[0]))
+    keep = sp > 0.35
+    tt, x, y = tt[keep], x[keep], y[keep]
+    xi, yi = np.round(x).astype(int), np.round(y).astype(int)
+    m = np.ones(len(xi), bool)
+    m[1:] = (np.diff(xi) != 0) | (np.diff(yi) != 0)
+    return tt[m].astype(np.int64), xi[m], yi[m]
+
+
+def demo(out):
+    from PIL import Image, ImageDraw
+
+    rng = np.random.default_rng(1)
+    cell, per = 170, 8
+    img = Image.new("RGB", (per * cell, len(KINDS) * (cell + 16)), "white")
+    d = ImageDraw.Draw(img)
+    for r, kind in enumerate(KINDS):
+        for c in range(per):
+            t, x, y = gesture(kind, rng)
+            ox, oy = c * cell, r * (cell + 16)
+            size = max(x.max() - x.min(), y.max() - y.min(), 1)
+            k = (cell - 16) / size
+            cx, cy = (x.max() + x.min()) / 2, (y.max() + y.min()) / 2
+            n = len(t)
+            for i in range(1, n):
+                f = i / n
+                d.line([(ox + cell / 2 + (x[i - 1] - cx) * k, oy + cell / 2 + (y[i - 1] - cy) * k),
+                        (ox + cell / 2 + (x[i] - cx) * k, oy + cell / 2 + (y[i] - cy) * k)],
+                       fill=(int(255 * f), 60, int(255 * (1 - f))), width=2)
+            d.text((ox + 4, oy + cell), f"{kind} {t[-1] - t[0]}ms", fill="black")
+    img.save(out)
+    print(out)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "demo":
+        demo(sys.argv[2])

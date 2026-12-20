@@ -1,0 +1,8 @@
+﻿bin/
+obj/
+_ref/
+tests/e2e-result.txt
+*.user
+.vs/
+data/
+_data/
