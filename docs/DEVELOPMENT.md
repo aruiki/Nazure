@@ -4,7 +4,7 @@
 
 ボタンを押さずに動かしたマウスの軌跡を、カーソルが 130ms 止まった時点でさかのぼって判定する。判定できたらキーを送り、カーソル横に結果だけ表示する（メニューは出さない）。
 
-- `src/Gushagusha/` 本体（WinForms、.NET 10）
+- `src/Nazure/` 本体（WinForms、.NET 10）
   - `GestureClassifier.cs` 判定。さかのぼる長さを 0.6〜2.5 秒で何通りか試し、途中の普通の移動に引きずられないようにする
     - 円：距離で間引いた軌跡の向きの変化を合計（鋭い折り返しは除く）。同じ向きに 650 度以上・7 割以上一貫していれば円。画面座標なので正 = 時計回り
     - ブルブル／ぐしゃぐしゃ：`ScribbleDetector`（軸ごとのヒステリシス付き折り返し数、1 秒で 6 回）を満たしたら、点の広がりの縦横比（主成分の固有値比）で直線的ならブルブル（向きは主軸の角度）、そうでなければぐしゃぐしゃ
@@ -57,7 +57,7 @@ tests/E2E/bin/Release/net10.0-windows/E2E.exe tests/e2e-result.txt docs/toast.pn
 - 練習の区切りと札は人が決める。描き終わったら左クリックで、前のクリックからの動きを 1 回分とし、お題の形を札にする。右クリックで捨てる。今の判定は記録には残すが画面には出さず、区切りにも札にも使わない（見せると描き方が判定に寄り、使うと今の判定の癖を学ぶだけになる）。描いている線も出さない
 - 保存先は設定の `dataDir`（相対パスなら exe の隣）。開発機では `D:\dev\mouse-gesture\data`（git には入れない）
 - 成績：`cd tests/DetectorTests; dotnet run -c Release -- eval <data フォルダ>`。アプリと同じ「止まったら判定」の流れ（`GestureClassifier.Replay`）で記録を再生し、練習の正解率、普段の動きで 1 時間あたり何回動くか、報告された間違いがまだ動くかを出す。学習したモデルは、この数字で今の判定を上回ったときだけ採用する
-- 練習画面の試験：`Gushagusha.exe --practice` で起動し、`E2E.exe practice <結果.txt> <画像.png>`
+- 練習画面の試験：`Nazure.exe --practice` で起動し、`E2E.exe practice <結果.txt> <画像.png>`
 ## 学習した文字の見分け（letter-model.json）
 
 - 文字（C・V・X・D・＜・＞）は学習したモデル、ブルブル・円・ぐしゃぐしゃは手で書いた規則が受け持つ。設定の `letterModel` のファイルがなければ、文字も規則で見分ける
@@ -100,3 +100,15 @@ tests/E2E/bin/Release/net10.0-windows/E2E.exe tests/e2e-result.txt docs/toast.pn
   - 基準 0.97：57/93・2.7 回
   - 文字別（0.98）：C 15/31、V 19/30、X 3/8、D 8/8、＜ 5/8、＞ 5/8。C は synth3 と同じで、伸びたのは V・D・＜
 - 公開版の最初のモデルの候補は synth6（基準 0.98）に替える
+- synth6 を土台に手書きで調整（5 分割、`_data/synth6/personalize.log`）：重み 0.35 は 0.95 で 61/93・2.3 回、0.97 で 58/93・1.7 回。重み 0.2 は 0.95 で 60/93・1.7 回。v8（0.97 で 65/93・2.2 回）に届かないので、アプリは v8 のまま。土台の差は、手書きで調整したあとにはほとんど残らない
+
+## 配布（インストーラー）
+- 作り方：`powershell -ExecutionPolicy Bypass -File installer\build.ps1` → `installer\out\Nazure-Setup-<版>.msi`。版は `src/Nazure/Nazure.csproj` の `Version`
+  - .NET を同梱した 1 ファイルの Nazure.exe（self-contained、single file）と、`installer/default-letter-model.json` を入れる
+  - 要るもの：.NET 10 SDK、WiX 5（`dotnet tool install -g wix`、UI・Util の拡張）、Python と Pillow
+- 入る先：`%LOCALAPPDATA%\Programs\Nazure`（ユーザーごと、管理者不要）。スタートメニュー（`--settings` 付き）と、起動時の自動開始（HKCU の Run）。入れ終わると起動する
+- 設定と記録：`%LOCALAPPDATA%\Nazure`。プログラムの隣に `config.json` か `portable` という名前のファイルがあれば、そちら（開発中の bin はこれ）。アンインストールしても消さない
+- 文字のモデル：`%LOCALAPPDATA%\Nazure\letter-model.json` があればそれ（その人に合わせたもの）、なければ同梱のもの
+- 同梱のモデルは、練習しない人向けに合成だけで学習した synth6（基準 0.98）
+- 2 回目の起動（スタートメニューなど）は、動いている方に設定の窓を出させて終わる。インストーラーやサインアウトの「閉じて」には隠し窓がすぐ応じる（応じないと 30 秒待たされる）
+- 12/21 確かめたこと：静かに入れる（19 秒）→ 起動して使い方の窓 → スタートメニューから設定の窓 → アンインストール（2 秒）で、プログラム・フォルダ・スタートメニュー・自動開始がすべて消え、設定は残る

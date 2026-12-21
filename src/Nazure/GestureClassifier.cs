@@ -1,4 +1,4 @@
-namespace Gushagusha;
+namespace Nazure;
 
 public enum GestureKind
 {

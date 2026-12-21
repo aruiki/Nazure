@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Gushagusha;
+using Nazure;
 
 /// <summary>
 /// Checks that the C# letter model computes what the Python training code computes.

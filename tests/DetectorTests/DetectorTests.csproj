@@ -8,11 +8,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\..\src\Gushagusha\ScribbleDetector.cs" Link="ScribbleDetector.cs" />
-    <Compile Include="..\..\src\Gushagusha\GestureClassifier.cs" Link="GestureClassifier.cs" />
-    <Compile Include="..\..\src\Gushagusha\AppConfig.cs" Link="AppConfig.cs" />
-    <Compile Include="..\..\src\Gushagusha\ShortcutNames.cs" Link="ShortcutNames.cs" />
-    <Compile Include="..\..\src\Gushagusha\LetterModel.cs" Link="LetterModel.cs" />
+    <Compile Include="..\..\src\Nazure\ScribbleDetector.cs" Link="ScribbleDetector.cs" />
+    <Compile Include="..\..\src\Nazure\GestureClassifier.cs" Link="GestureClassifier.cs" />
+    <Compile Include="..\..\src\Nazure\AppConfig.cs" Link="AppConfig.cs" />
+    <Compile Include="..\..\src\Nazure\ShortcutNames.cs" Link="ShortcutNames.cs" />
+    <Compile Include="..\..\src\Nazure\LetterModel.cs" Link="LetterModel.cs" />
   </ItemGroup>
 
 </Project>

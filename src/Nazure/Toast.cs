@@ -4,7 +4,7 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 
-namespace Gushagusha;
+namespace Nazure;
 
 /// <summary>
 /// Small label next to the cursor saying what was just done ("コピー").

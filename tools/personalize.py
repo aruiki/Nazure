@@ -269,7 +269,7 @@ def main():
         att_judged.append((rest_windows(t, x, y, s), l, t[0], t[e]))
     log(f"held-out everyday {h:.1f} h, precomputed {time.time() - t0:.0f}s")
 
-    ths = [0.9, 0.93, 0.95, 0.97]
+    ths = [0.9, 0.93, 0.95, 0.97, 0.98]
 
     def everyday_rate(model, th):
         return sum(len(play(model, j, th, t_first)) for j, t_first in ev_judged) / h

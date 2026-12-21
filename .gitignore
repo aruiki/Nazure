@@ -6,3 +6,5 @@ tests/e2e-result.txt
 .vs/
 data/
 _data/
+installer/obj/
+installer/out/

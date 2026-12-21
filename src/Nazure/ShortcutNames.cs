@@ -1,4 +1,4 @@
-namespace Gushagusha;
+namespace Nazure;
 
 /// <summary>Writes shortcut names one way, so settings and key presses can be compared.</summary>
 public static class ShortcutNames

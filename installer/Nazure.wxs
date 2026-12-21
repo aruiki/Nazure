@@ -1,0 +1,71 @@
+<!--
+  Nazure installer: one .msi that installs for the current user only (no administrator needed),
+  into %LOCALAPPDATA%\Programs\Nazure, with a Start menu entry and starting with Windows.
+  Settings and records are kept in %LOCALAPPDATA%\Nazure and are left alone on uninstall.
+  Built by installer\build.ps1.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="Nazure"
+           Manufacturer="Nazure"
+           Version="$(Version)"
+           UpgradeCode="5496f8ca-a45c-4c9b-94b1-0b5fe0eaad6e"
+           Scope="perUser"
+           Language="1041"
+           Codepage="932">
+
+    <MajorUpgrade DowngradeErrorMessage="新しい版の Nazure がすでに入っています。" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="NazureIcon" SourceFile="$(IconFile)" />
+    <Property Id="ARPPRODUCTICON" Value="NazureIcon" />
+
+    <!-- close a running Nazure before files are replaced or removed (it lives in the tray, so end it) -->
+    <util:CloseApplication Id="CloseNazure" Target="Nazure.exe" CloseMessage="yes" TerminateProcess="0" Timeout="2" RebootPrompt="no" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsDir" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Nazure" />
+      </Directory>
+    </StandardDirectory>
+
+    <ComponentGroup Id="App" Directory="INSTALLFOLDER">
+      <Component Id="AppFiles" Guid="2f5c7b8e-6d1a-4f0e-9b9c-3a1d4e8f7c21">
+        <RegistryValue Root="HKCU" Key="Software\Nazure" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+        <File Id="NazureExe" Source="$(PublishDir)\Nazure.exe" />
+        <File Id="LetterModel" Source="$(PublishDir)\letter-model.json" />
+        <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+        <RemoveFolder Id="RemoveProgramsDir" Directory="ProgramsDir" On="uninstall" />
+      </Component>
+      <Component Id="StartWithWindows" Guid="8a41c3d2-0e7b-4b55-a1f6-5c9e2d7b3a10">
+        <RegistryValue Root="HKCU" Key="Software\Nazure" Name="StartWithWindows" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="Nazure" Type="string" Value="&quot;[INSTALLFOLDER]Nazure.exe&quot;" />
+      </Component>
+    </ComponentGroup>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenu" Guid="c7e0d9b4-3f2a-4d61-8e5b-9a7f1c2d4e63">
+        <Shortcut Id="NazureShortcut" Name="Nazure" Description="マウスで形を描いて操作する"
+                  Target="[INSTALLFOLDER]Nazure.exe" Arguments="--settings" WorkingDirectory="INSTALLFOLDER" Icon="NazureIcon" />
+        <RegistryValue Root="HKCU" Key="Software\Nazure" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="Nazure">
+      <ComponentGroupRef Id="App" />
+      <ComponentRef Id="StartMenu" />
+    </Feature>
+
+    <!-- start it right away when the setup finishes (not on uninstall) -->
+    <CustomAction Id="LaunchNazure" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]Nazure.exe&quot;" Return="asyncNoWait" Impersonate="yes" />
+    <InstallExecuteSequence>
+      <Custom Action="LaunchNazure" After="InstallFinalize" Condition="NOT REMOVE" />
+    </InstallExecuteSequence>
+
+    <ui:WixUI Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(ArtDir)\License.rtf" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(ArtDir)\banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(ArtDir)\dialog.bmp" />
+  </Package>
+</Wix>

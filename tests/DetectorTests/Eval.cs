@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Gushagusha;
+using Nazure;
 
 /// <summary>
 /// Scores the current rules on motion recorded by the app (data/raw-*.jsonl, see MotionRecorder):

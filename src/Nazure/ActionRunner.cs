@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace Gushagusha;
+namespace Nazure;
 
 internal static class ActionRunner
 {
@@ -39,6 +39,7 @@ internal static class ActionRunner
                 "del" => Keys.Delete,
                 "esc" => Keys.Escape,
                 "enter" => Keys.Enter,
+                _ when raw.Length == 1 && char.IsDigit(raw[0]) => Keys.D0 + (raw[0] - '0'),
                 _ => Enum.TryParse<Keys>(raw, true, out var parsed)
                     ? parsed
                     : throw new FormatException($"知らないキー名です: {raw}"),

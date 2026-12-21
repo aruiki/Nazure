@@ -2,7 +2,7 @@
 //   dotnet run                      -> synthetic cases
 //   dotnet run -- replay <csv> ...  -> count gestures found in recorded data (columns: time_ms,x,y[,buttonsDown])
 
-using Gushagusha;
+using Nazure;
 
 if (args.Length >= 2 && args[0] == "replay")
 {

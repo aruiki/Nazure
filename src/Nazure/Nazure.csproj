@@ -7,9 +7,13 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <AssemblyName>Gushagusha</AssemblyName>
-    <RootNamespace>Gushagusha</RootNamespace>
+    <AssemblyName>Nazure</AssemblyName>
+    <RootNamespace>Nazure</RootNamespace>
     <Version>0.1.0</Version>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Product>Nazure</Product>
+    <Description>Nazure: mouse gestures without buttons</Description>
+    <Copyright>GPL-2.0</Copyright>
   </PropertyGroup>
 
   <ItemGroup>

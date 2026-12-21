@@ -1,4 +1,4 @@
-// End-to-end check: with Gushagusha running, this moves the real cursor over its own text box,
+// End-to-end check: with Nazure running, this moves the real cursor over its own text box,
 // makes each gesture, and checks that copy / delete / paste / undo / redo really happened.
 // Usage: E2E.exe <result.txt> [toast-screenshot.png]
 
@@ -18,7 +18,7 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         var form = new Form
         {
-            Text = "ぐしゃぐしゃ 動作テスト",
+            Text = "Nazure 動作テスト",
             StartPosition = FormStartPosition.Manual,
             Location = new Point(300, 200),
             Size = new Size(900, 600),

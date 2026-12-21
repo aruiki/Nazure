@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace Gushagusha;
+namespace Nazure;
 
 /// <summary>
 /// Notices when the user presses one of the keyboard shortcuts the gestures stand in for

@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Threading.Channels;
 
-namespace Gushagusha;
+namespace Nazure;
 
 /// <summary>
 /// Saves the mouse motion without cutting it up, for measuring and training: every move and

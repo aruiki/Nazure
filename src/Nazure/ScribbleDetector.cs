@@ -1,4 +1,4 @@
-namespace Gushagusha;
+namespace Nazure;
 
 /// <summary>
 /// Thresholds for recognising a "scribble" (ぐしゃぐしゃ) motion.

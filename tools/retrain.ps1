@@ -10,7 +10,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
-$app = Join-Path $root "src\Gushagusha\bin\Release\net10.0-windows"
+$app = Join-Path $root "src\Nazure\bin\Release\net10.0-windows"
 $config = Get-Content (Join-Path $app "config.json") -Raw -Encoding utf8 | ConvertFrom-Json
 $data = if ([IO.Path]::IsPathRooted($config.dataDir)) { $config.dataDir } else { Join-Path $app $config.dataDir }
 $work = Join-Path $root "_data"
@@ -23,5 +23,5 @@ if ($LASTEXITCODE -ne 0) { throw "personalize.py failed" }
 
 Copy-Item (Join-Path $app "letter-model.json") (Join-Path $work "letter-model-before-$stamp.json")
 Copy-Item $out (Join-Path $app "letter-model.json") -Force
-Copy-Item $out (Join-Path $root "src\Gushagusha\letter-model.json") -Force
+Copy-Item $out (Join-Path $root "src\Nazure\letter-model.json") -Force
 Write-Host "入れ替えました。トレイのメニューで「設定を読み直す」を選んでください。前のモデルは _data\letter-model-before-$stamp.json に残してあります。"

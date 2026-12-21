@@ -2,7 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Gushagusha;
+namespace Nazure;
 
 public sealed class GestureAction
 {
@@ -50,7 +50,10 @@ public sealed class AppConfig
     public string DataDir { get; set; } = "data";
 
     [JsonIgnore]
-    public string ResolvedDataDir => Path.IsPathRooted(DataDir) ? DataDir : Path.Combine(AppContext.BaseDirectory, DataDir);
+    public string ResolvedDataDir => Path.IsPathRooted(DataDir) ? DataDir : Path.Combine(Home, DataDir);
+
+    /// <summary>The how-to window has been shown once (it opens by itself on the first start).</summary>
+    public bool GuideShown { get; set; }
 
     /// <summary>
     /// What each motion does. Keys: scribble, shakeHorizontal, shakeVertical, shakeSlash, shakeBackslash,
@@ -87,7 +90,23 @@ public sealed class AppConfig
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    public static string DefaultPath => Path.Combine(AppContext.BaseDirectory, "config.json");
+    /// <summary>
+    /// Where settings, records and the person's own letter model live. Installed: a folder of this
+    /// user's own (%LOCALAPPDATA%\Nazure), so nothing is written next to the program. Portable: when
+    /// config.json or a file named "portable" sits next to the program, everything stays there.
+    /// </summary>
+    public static string Home { get; } = ResolveHome();
+
+    public static bool Portable => Home == AppContext.BaseDirectory;
+
+    private static string ResolveHome()
+    {
+        var here = AppContext.BaseDirectory;
+        if (File.Exists(Path.Combine(here, "config.json")) || File.Exists(Path.Combine(here, "portable"))) return here;
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Nazure");
+    }
+
+    public static string DefaultPath => Path.Combine(Home, "config.json");
 
     /// <summary>Loads the config, writing the defaults first if the file does not exist yet.</summary>
     public static AppConfig Load(string path)
@@ -104,6 +123,7 @@ public sealed class AppConfig
 
     public void Save(string path)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, JsonSerializer.Serialize(this, JsonOptions));
     }
 }

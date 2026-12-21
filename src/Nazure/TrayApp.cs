@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
 
-namespace Gushagusha;
+namespace Nazure;
 
 internal sealed class TrayApp : ApplicationContext
 {
@@ -16,9 +16,11 @@ internal sealed class TrayApp : ApplicationContext
     private readonly System.Windows.Forms.Timer _snipTimer = new() { Interval = 500 };
     private readonly ToolStripMenuItem _learnItem;
     private PracticeForm? _practice;
+    private SettingsForm? _settings;
+    private GuideForm? _guide;
     private StrokeEvent? _lastFired;
 
-    public TrayApp(bool openPractice = false)
+    public TrayApp(bool openPractice = false, bool openSettings = false, bool openGuide = false)
     {
         var config = LoadConfigOrDefault();
         _engine = new GestureEngine(config, _toast);
@@ -35,35 +37,153 @@ internal sealed class TrayApp : ApplicationContext
         _learnItem = new ToolStripMenuItem("使った場面を学習に使う", null, (_, _) => ToggleLearn());
 
         var strip = new ContextMenuStrip();
+        var settingsItem = new ToolStripMenuItem("設定…", null, (_, _) => OpenSettings());
+        settingsItem.Font = new Font(settingsItem.Font, FontStyle.Bold);
+        strip.Items.Add(settingsItem);
         strip.Items.Add(_enabledItem);
+        strip.Items.Add("使い方", null, (_, _) => OpenGuide());
         strip.Items.Add(new ToolStripSeparator());
         strip.Items.Add("直前の判定は間違いだった", null, (_, _) => ReportWrong());
-        strip.Items.Add("練習する（学習用）", null, (_, _) => OpenPractice());
-        strip.Items.Add(_learnItem);
-        strip.Items.Add(_recordItem);
-        strip.Items.Add("記録の場所を開く", null, (_, _) =>
-            Process.Start(new ProcessStartInfo(_engine.Config.ResolvedDataDir) { UseShellExecute = true }));
-        strip.Items.Add(new ToolStripSeparator());
-        strip.Items.Add("設定ファイルを開く", null, (_, _) => OpenConfig());
-        strip.Items.Add("設定を読み直す", null, (_, _) => ReloadConfig());
+        var more = new ToolStripMenuItem("学習と記録");
+        more.DropDownItems.Add("練習する", null, (_, _) => OpenPractice());
+        more.DropDownItems.Add(_learnItem);
+        more.DropDownItems.Add(_recordItem);
+        more.DropDownItems.Add("記録の場所を開く", null, (_, _) =>
+        {
+            Directory.CreateDirectory(_engine.Config.ResolvedDataDir);
+            Process.Start(new ProcessStartInfo(_engine.Config.ResolvedDataDir) { UseShellExecute = true });
+        });
+        more.DropDownItems.Add(new ToolStripSeparator());
+        more.DropDownItems.Add("設定ファイルを開く", null, (_, _) => OpenConfig());
+        more.DropDownItems.Add("設定を読み直す", null, (_, _) => ReloadConfig());
+        strip.Items.Add(more);
         strip.Items.Add(new ToolStripSeparator());
         strip.Items.Add("終了", null, (_, _) => ExitThread());
 
         _tray = new NotifyIcon
         {
             Icon = MakeIcon(),
-            Text = "ぐしゃぐしゃ",
+            Text = "Nazure",
             ContextMenuStrip = strip,
             Visible = true,
         };
-        _tray.DoubleClick += (_, _) => ToggleEnabled();
+        _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) OpenSettings(); };
 
         RefreshMenu();
         _engine.Start();
+        StartShowListener();
         if (openPractice) OpenPractice();
-        _tray.ShowBalloonTip(4000, "ぐしゃぐしゃ",
-            "C＝コピー、V＝貼り付け、X＝切り取り、D＝削除、＜＝元に戻す、＞＝やり直し。描いたら手を止めてください。",
-            ToolTipIcon.None);
+        if (openSettings) OpenSettings();
+        if (openGuide) OpenGuide();
+        else if (!openPractice && !_engine.Config.GuideShown)
+        {
+            // the first start: show how it works, once
+            _engine.Config.GuideShown = true;
+            SaveConfig();
+            OpenGuide();
+        }
+    }
+
+    private readonly EventWaitHandle _showSettings = new(false, EventResetMode.AutoReset, Program.ShowSettingsEvent);
+    private RegisteredWaitHandle? _showWait;
+    private MessageWindow? _window;
+
+    /// <summary>
+    /// A hidden window of our own: starting the program a second time shows this one's settings
+    /// (the wait ends on another thread, the window brings it back to this one), and when Windows or
+    /// the installer asks the program to close, it closes at once.
+    /// </summary>
+    private void StartShowListener()
+    {
+        _window = new MessageWindow(ExitThread);
+        _showWait = ThreadPool.RegisterWaitForSingleObject(_showSettings,
+            (_, _) => _window.Post(OpenSettings), null, Timeout.Infinite, executeOnlyOnce: false);
+    }
+
+    private sealed class MessageWindow : NativeWindow
+    {
+        private const int WM_CLOSE = 0x0010, WM_QUERYENDSESSION = 0x0011, WM_ENDSESSION = 0x0016, WM_APP = 0x8000;
+        private readonly Action _close;
+        private readonly Queue<Action> _posted = new();
+
+        public MessageWindow(Action close)
+        {
+            _close = close;
+            CreateHandle(new CreateParams { Caption = "Nazure" });
+        }
+
+        public void Post(Action a)
+        {
+            lock (_posted) _posted.Enqueue(a);
+            Native.PostMessage(Handle, WM_APP, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            switch (m.Msg)
+            {
+                case WM_APP:
+                    while (true)
+                    {
+                        Action? a;
+                        lock (_posted) a = _posted.Count > 0 ? _posted.Dequeue() : null;
+                        if (a is null) break;
+                        a();
+                    }
+                    return;
+                case WM_QUERYENDSESSION:
+                    m.Result = 1;
+                    return;
+                case WM_ENDSESSION when m.WParam != IntPtr.Zero:
+                case WM_CLOSE:
+                    _close();
+                    return;
+            }
+            base.WndProc(ref m);
+        }
+    }
+
+    /// <summary>Saves the settings; a read-only folder keeps them for this run only.</summary>
+    private void SaveConfig()
+    {
+        try
+        {
+            _engine.Config.Save(_configPath);
+        }
+        catch
+        {
+            // read-only folder: keep the setting for this run only
+        }
+    }
+
+    private void OpenSettings()
+    {
+        if (_settings is { IsDisposed: false })
+        {
+            _settings.Activate();
+            return;
+        }
+        _settings = new SettingsForm(_engine.Config, () => { SaveConfig(); RefreshMenu(); }, OpenGuide, OpenConfig);
+        _settings.FormClosed += (_, _) => _settings = null;
+        _settings.Show();
+    }
+
+    private void OpenGuide()
+    {
+        if (_guide is { IsDisposed: false })
+        {
+            _guide.Activate();
+            return;
+        }
+        _guide = new GuideForm(_engine.Config);
+        _engine.SuppressActions = true;
+        _guide.FormClosed += (_, _) =>
+        {
+            _guide = null;
+            _engine.SuppressActions = _practice is { IsDisposed: false };
+        };
+        _guide.Show();
+        _guide.Activate();
     }
 
     private const int BeforeMs = 10000, AfterMs = 5000, KeepMs = 60000, MaxSnippetMs = 50000;
@@ -120,7 +240,10 @@ internal sealed class TrayApp : ApplicationContext
         _engine.Model = null;
         var name = _engine.Config.LetterModel;
         if (string.IsNullOrWhiteSpace(name)) return;
-        var path = Path.IsPathRooted(name) ? name : Path.Combine(AppContext.BaseDirectory, name);
+        // A relative name is looked for first among this person's own files (a model adapted to their
+        // hand), then next to the program (the one that ships with it).
+        var path = Path.IsPathRooted(name) ? name : Path.Combine(AppConfig.Home, name);
+        if (!File.Exists(path)) path = Path.Combine(AppContext.BaseDirectory, name);
         if (!File.Exists(path)) return;
         try
         {
@@ -134,6 +257,11 @@ internal sealed class TrayApp : ApplicationContext
 
     private void OnStroke(StrokeEvent e)
     {
+        if (_guide is { IsDisposed: false })
+        {
+            _guide.Saw(e.Kind);
+            return;
+        }
         if (_practice is { IsDisposed: false }) return;
         if (e.Kind == GestureKind.None) return;
         long t = e.Points[^1].T;
@@ -149,7 +277,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (_lastFired is not { } e)
         {
-            _tray.ShowBalloonTip(1500, "ぐしゃぐしゃ", "まだ何も実行していません。", ToolTipIcon.None);
+            _tray.ShowBalloonTip(1500, "Nazure", "まだ何も実行していません。", ToolTipIcon.None);
             return;
         }
         long t = e.Points[^1].T;
@@ -169,7 +297,7 @@ internal sealed class TrayApp : ApplicationContext
             _recorder.WriteSnippet(raw, [(t, mark)]);
         }
         _lastFired = null;
-        _tray.ShowBalloonTip(1500, "ぐしゃぐしゃ", "記録しました。同じ動きで反応しないように学習します。", ToolTipIcon.None);
+        _tray.ShowBalloonTip(1500, "Nazure", "記録しました。同じ動きで反応しないように学習します。", ToolTipIcon.None);
     }
     private void OpenPractice()
     {
@@ -183,8 +311,8 @@ internal sealed class TrayApp : ApplicationContext
         UpdateRecording();
         _practice.FormClosed += (_, _) =>
         {
-            _engine.SuppressActions = false;
             _practice = null;
+            _engine.SuppressActions = _guide is { IsDisposed: false };
             UpdateRecording();
         };
         _practice.Show();
@@ -195,28 +323,14 @@ internal sealed class TrayApp : ApplicationContext
     private void ToggleLearn()
     {
         _engine.Config.LearnFromUse = !_engine.Config.LearnFromUse;
-        try
-        {
-            _engine.Config.Save(_configPath);
-        }
-        catch
-        {
-            // read-only folder: keep the setting for this run only
-        }
+        SaveConfig();
         RefreshMenu();
     }
 
     private void ToggleRecord()
     {
         _engine.Config.RecordDaily = !_engine.Config.RecordDaily;
-        try
-        {
-            _engine.Config.Save(_configPath);
-        }
-        catch
-        {
-            // read-only folder: keep the setting for this run only
-        }
+        SaveConfig();
         RefreshMenu();
     }
 
@@ -228,7 +342,7 @@ internal sealed class TrayApp : ApplicationContext
         }
         catch (Exception ex)
         {
-            MessageBox.Show("設定ファイルを読めなかったので、最初の設定で動かします。\n\n" + ex.Message, "ぐしゃぐしゃ");
+            MessageBox.Show("設定ファイルを読めなかったので、最初の設定で動かします。\n\n" + ex.Message, "Nazure");
             return new AppConfig();
         }
     }
@@ -236,14 +350,7 @@ internal sealed class TrayApp : ApplicationContext
     private void ToggleEnabled()
     {
         _engine.Config.Enabled = !_engine.Config.Enabled;
-        try
-        {
-            _engine.Config.Save(_configPath);
-        }
-        catch
-        {
-            // read-only folder: keep the setting for this run only
-        }
+        SaveConfig();
         RefreshMenu();
     }
 
@@ -258,13 +365,14 @@ internal sealed class TrayApp : ApplicationContext
         try
         {
             _engine.Config = AppConfig.Load(_configPath);
+            _settings?.Close(); // it was showing the old settings
             LoadModel();
             RefreshMenu();
-            _tray.ShowBalloonTip(1500, "ぐしゃぐしゃ", "設定を読み直しました。", ToolTipIcon.None);
+            _tray.ShowBalloonTip(1500, "Nazure", "設定を読み直しました。", ToolTipIcon.None);
         }
         catch (Exception ex)
         {
-            MessageBox.Show("設定ファイルに間違いがあります。\n\n" + ex.Message, "ぐしゃぐしゃ");
+            MessageBox.Show("設定ファイルに間違いがあります。\n\n" + ex.Message, "Nazure");
         }
     }
 
@@ -278,7 +386,7 @@ internal sealed class TrayApp : ApplicationContext
         if (_engine.Config.Enabled && (_engine.Config.LearnFromUse || _engine.Config.RecordDaily)) _shortcuts.Start();
         else _shortcuts.Stop();
         UpdateRecording();
-        _tray.Text = _engine.Config.Enabled ? "ぐしゃぐしゃ（使用中）" : "ぐしゃぐしゃ（お休み中）";
+        _tray.Text = _engine.Config.Enabled ? "Nazure（使用中）" : "Nazure（お休み中）";
     }
 
     private static Icon MakeIcon()
@@ -304,6 +412,9 @@ internal sealed class TrayApp : ApplicationContext
 
     protected override void ExitThreadCore()
     {
+        _showWait?.Unregister(null);
+        _showSettings.Dispose();
+        _window?.DestroyHandle();
         _engine.Dispose();
         _snipTimer.Stop();
         _shortcuts.Dispose();

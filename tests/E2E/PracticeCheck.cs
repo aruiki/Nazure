@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 
 /// <summary>
-/// With Gushagusha started as "Gushagusha.exe --practice", draws in the practice window:
+/// With Nazure started as "Nazure.exe --practice", draws in the practice window:
 /// a C while C is asked (should be a hit), then a V while C is still asked (a miss, confirmed with the button).
 /// Saves a screenshot of the window. Usage: E2E.exe practice &lt;result.txt&gt; &lt;screenshot.png&gt;
 /// </summary>
@@ -14,7 +14,7 @@ internal static class PracticeCheck
         string resultPath = args[0];
         string shotPath = args[1];
 
-        var h = FindWindow(null, "ぐしゃぐしゃ 練習");
+        var h = FindWindow(null, "Nazure 練習");
         if (h == IntPtr.Zero)
         {
             File.WriteAllText(resultPath, "FAIL 練習画面が見つからない");

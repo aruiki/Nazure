@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Gushagusha;
+namespace Nazure;
 
 /// <summary>One stroke (motion between two rests), what the rules made of it, and whether an action ran.</summary>
 internal sealed record StrokeEvent(List<Sample> Points, GestureKind Kind, double Scale, bool Fired);
