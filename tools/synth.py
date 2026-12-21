@@ -60,9 +60,9 @@ def arc_length_for(chord, sweep):
     return chord * (s / 2) / math.sin(s / 2) if s < 2 * math.pi - 1e-3 else chord * 4
 
 
-def make_stroke(t0, dur, D, th0, th1, rng):
+def make_stroke(t0, dur, D, th0, th1, rng, sigma=None):
     """A stroke lasting about `dur` seconds (from start to near-stop)."""
-    sigma = rng.uniform(0.18, 0.38)
+    sigma = rng.uniform(0.18, 0.38) if sigma is None else sigma
     # lognormal: most of the movement happens within exp(mu +- 2 sigma); pick mu so that spans dur
     mu = math.log(dur / (2 * math.sinh(2 * sigma)))
     return dict(t0=t0, mu=mu, sigma=sigma, D=D, th0=th0, th1=th1)
@@ -77,35 +77,44 @@ def letter_plan(kind, rng):
     Screen y points down: 0 = right, 90 = down, 180 = left, -90 = up."""
     j = lambda s: rng.normal(0, s)
     if kind == "letterC":
-        sweep = rng.uniform(200, 300)
-        start = 180 + rng.uniform(5, 45)  # heading left and a bit up at first
-        n = rng.integers(1, 3)
-        if n == 1:
-            return [(start, start - sweep, 1.0)]
-        mid = start - sweep * rng.uniform(0.4, 0.6)
-        return [(start, mid, 0.5), (mid, start - sweep, 0.5)]
+        # from the right side, heading up, over the top, down the left and back right along the
+        # bottom: most of a full turn, counter-clockwise on screen
+        sweep = rng.uniform(250, 420)
+        start = -110 + j(25)
+        n = int(rng.integers(1, 4))
+        cuts = np.sort(rng.uniform(0.3, 0.7, n - 1)) if n > 1 else []
+        marks = [0.0, *cuts, 1.0]
+        return [(start - sweep * a, start - sweep * b, b - a) for a, b in zip(marks, marks[1:])]
     if kind == "letterV":
-        a = 60 + j(12)
-        b = -60 + j(12)
+        a = 62 + j(12)
+        b = -62 + j(12)
         return [(a + j(4), a + j(6), 1.0), (b + j(6), b + j(6), rng.uniform(0.8, 1.25))]
     if kind == "chevronLeft":
-        a = 155 + j(12)
-        b = 25 + j(12)
+        a = 160 + j(8)
+        b = 20 + j(8)
         return [(a + j(4), a + j(6), 1.0), (b + j(6), b + j(6), rng.uniform(0.8, 1.25))]
     if kind == "chevronRight":
-        a = 25 + j(12)
-        b = 155 + j(12)
+        a = 20 + j(8)
+        b = 160 + j(8)
         return [(a + j(4), a + j(6), 1.0), (b + j(6), b + j(6), rng.uniform(0.8, 1.25))]
     if kind == "letterX":
-        mirror = rng.random() < 0.3
+        # either diagonal first; then straight up, then the other diagonal
+        mirror = rng.random() < 0.5
         a, c = (45 + j(10), 135 + j(10)) if not mirror else (135 + j(10), 45 + j(10))
         up = -90 + j(12)
         L = 1.0
         return [(a, a + j(5), L * 1.41), (up, up + j(5), L * rng.uniform(0.8, 1.1)), (c, c + j(5), L * 1.41)]
     if kind == "letterD":
-        stem = 90 + j(8)
-        sweep = rng.uniform(150, 230)
-        return [(stem, stem + j(4), 1.0), (rng.uniform(-20, 20), rng.uniform(-20, 20) - sweep, rng.uniform(1.3, 2.0))]
+        # the stem ends at the top (down and back up, or drawn upwards), then the bowl goes
+        # clockwise on screen: right, round and down, ending at the bottom heading left
+        bowl_start = rng.uniform(-30, 10)
+        sweep = rng.uniform(160, 240)
+        bowl = (bowl_start, bowl_start + sweep, rng.uniform(1.4, 2.1))
+        if rng.random() < 0.6:
+            down = 90 + j(8)
+            return [(down, down + j(4), 1.0), (down + 180 + j(6), down + 180 + j(4), rng.uniform(0.85, 1.0)), bowl]
+        up = -90 + j(8)
+        return [(up, up + j(4), 1.0), bowl]
     if kind in ("shakeHorizontal", "shakeVertical"):
         base = 0 if kind == "shakeHorizontal" else 90
         base += j(12)
@@ -125,7 +134,7 @@ def gesture(kind, rng, scale=1.0, travel=True):
     """One gesture as (t, x, y) int arrays, with a travel-in before and a rest after (no samples)."""
     plan = letter_plan(kind, rng)
     shake = kind.startswith("shake")
-    size = rng.uniform(25, 90) if shake else rng.uniform(40, 250)
+    size = rng.uniform(25, 90) if shake else float(np.exp(rng.uniform(math.log(60), math.log(260))))
     size *= scale
     speed = rng.uniform(0.6, 1.6)  # overall tempo
     strokes = []
@@ -137,18 +146,28 @@ def gesture(kind, rng, scale=1.0, travel=True):
         dur = rng.uniform(0.2, 0.6)
         strokes.append(make_stroke(0.0, dur, dist, th, th + deg(rng.normal(0, 25)), rng))
         rest = rng.random() < 0.25
-        t = dur * (rng.uniform(1.1, 1.5) if rest else rng.uniform(0.75, 1.0))
-    for (a, b, rel) in plan:
+        # the hand has mostly slowed down by the time the letter starts
+        t = dur * (rng.uniform(1.1, 1.5) if rest else rng.uniform(0.9, 1.15))
+    letter = not shake and not kind.startswith("circle")
+    for n_done, (a, b, rel) in enumerate(plan):
         sweep = deg(b - a)
         D = size * rel * (arc_length_for(1.0, sweep) if not shake else 1.0)
         if kind.startswith("circle"):
             D = size * math.pi * abs(b - a) / 360
+        elif kind == "letterC" or (kind == "letterD" and abs(b - a) > 90):
+            # round parts: along a circle about as wide as the letter
+            D = size * 0.5 * abs(sweep) * (1.0 if kind == "letterC" else rel / 1.75)
         dur = (0.16 + 0.0016 * D / scale) / speed
+        if letter:
+            dur *= 0.5  # letters are dashed off: about 0.3-0.7 s for the whole letter
         if shake:
             dur = rng.uniform(0.07, 0.13) / speed
-        strokes.append(make_stroke(t, dur, D, deg(a), deg(b), rng))
+        last = n_done == len(plan) - 1
+        # the last stroke of a letter stops short (narrow speed profile), the hand does not drift to a halt
+        strokes.append(make_stroke(t, dur, D, deg(a), deg(b), rng, rng.uniform(0.12, 0.24) if letter and last else None))
         # the next stroke starts before this one ends: smooth corners (shakes barely overlap, or they cancel out)
-        t += dur * (rng.uniform(0.9, 1.05) if shake else rng.uniform(0.65, 0.9))
+        sharp = kind in ("letterV", "letterX", "chevronLeft", "chevronRight")
+        t += dur * (rng.uniform(0.9, 1.05) if shake else rng.uniform(0.6, 0.85) if sharp else rng.uniform(0.65, 0.9))
     if rng.random() < 0.4 and not shake:
         # end flick: a short stroke, often upward or continuing the last direction
         th = deg(rng.choice([-90, rng.uniform(-180, 180)]))
@@ -157,6 +176,11 @@ def gesture(kind, rng, scale=1.0, travel=True):
     t_end = (t + 0.35) * 1000
     tt, x, y = render(strokes, t_end, rng)
     letter_start = strokes[1]["t0"] * 1000 if travel else 0.0
+    if not shake and not kind.startswith("circle"):
+        # people draw letters wider or narrower than the plan; stretch around where the letter starts
+        i0 = int(np.searchsorted(tt, letter_start))
+        k = float(np.exp(rng.normal(0.12, 0.18)))
+        x = np.concatenate([x[:i0], x[i0] + (x[i0:] - x[i0]) * k]) if i0 < len(x) else x
     # drop the tail where the hand has stopped (the mouse sends nothing while still)
     sp = np.hypot(np.diff(x, prepend=x[0]), np.diff(y, prepend=y[0]))
     keep = np.nonzero(sp > 0.35)[0]

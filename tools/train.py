@@ -181,7 +181,9 @@ def write_everyday_jsonl(runs, path):
 
 def main():
     user_folder, out_path, boun = sys.argv[1], sys.argv[2], sys.argv[3]
-    epochs = int(sys.argv[4]) if len(sys.argv) > 4 else 25
+    no_score = "--no-score" in sys.argv
+    args = [a for a in sys.argv if a != "--no-score"]
+    epochs = int(args[4]) if len(args) > 4 else 25
     t0 = time.time()
     train_ev = Everyday(boun, TRAIN_USERS)
     test_ev = Everyday(boun, TEST_USERS)
@@ -231,6 +233,11 @@ def main():
         W = np.concatenate([W, np.full(len(hard), 3.0, np.float32)])
         model = gm.MLP([gm.N_FEAT, 128, 96, len(gm.CLASSES)], rng)
         model.train(X, Y, W, epochs=epochs, rng=rng)
+
+    if no_score:
+        model.save(out_path, 0.95, "max")
+        log(f"saved {out_path} (not scored) {time.time() - t0:.0f}s")
+        return
 
     # ---- scores
     log("scoring ...")
