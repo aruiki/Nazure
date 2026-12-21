@@ -4,6 +4,15 @@
 
 using Nazure;
 
+// settings from an older version get the letters added since, without changing what was chosen
+if (args.Length >= 2 && args[0] == "upgrade")
+{
+    var c = AppConfig.Load(args[1]);
+    foreach (var k in new[] { "letterS", "letterA", "letterC" })
+        Console.WriteLine($"{k}: {(c.Actions.TryGetValue(k, out var g) ? g.Label : "(なし)")}");
+    Console.WriteLine($"defaultsVersion {c.DefaultsVersion}");
+    return 0;
+}
 if (args.Length >= 2 && args[0] == "replay")
 {
     return Replay(args.Skip(1));
