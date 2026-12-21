@@ -20,6 +20,8 @@
 
     <Icon Id="NazureIcon" SourceFile="$(IconFile)" />
     <Property Id="ARPPRODUCTICON" Value="NazureIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/aruiki/Nazure" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/aruiki/Nazure#readme" />
 
     <!-- close a running Nazure before files are replaced or removed (it lives in the tray, so end it) -->
     <util:CloseApplication Id="CloseNazure" Target="Nazure.exe" CloseMessage="yes" TerminateProcess="0" Timeout="2" RebootPrompt="no" />

@@ -1,10 +1,36 @@
-# Nazure
+<p align="center">
+  <img src="tools/icon/app-256.png" width="96" alt="">
+</p>
 
-キーボードのショートカットを覚えなくても、マウスを動かすだけでコピー・貼り付け・削除などができる Windows 用の道具です。
+<h1 align="center">Nazure</h1>
 
-ボタンは何も押しません。決まった動きをして手を止めると、その操作が実行されます。カーソルの横に「コピー」のように、何をしたかだけが小さく出ます。
+<p align="center">
+  <b>マウスで文字を描くだけ。ショートカットを覚えなくていい。</b><br>
+  C を描けばコピー、V を描けば貼り付け。ボタンも押しません。
+</p>
 
-![知らせの表示](docs/toast.png)
+<p align="center">
+  <a href="https://github.com/aruiki/Nazure/releases/latest"><b>⬇ ダウンロード（無料・Windows 10 / 11）</b></a>
+</p>
+
+<p align="center">
+  <img src="docs/demo.gif" width="640" alt="文字を選んで C を描くとコピー、V を描くと貼り付け、＜ を描くと元に戻す">
+</p>
+<p align="center"><sub>説明のために動きを薄い線で描いています。実際には線は出ず、カーソルの横に「コピー」のように小さく出るだけです。</sub></p>
+
+## こんな人に
+
+- Ctrl+C や Ctrl+V を押すとき、手元のキーボードを見てしまう
+- 片手はマウスのまま、もう片方の手は別のことをしていたい
+- 右クリックのメニューを開いて「コピー」を探すのが面倒
+
+## いいところ
+
+- **描いて止めるだけ。** ボタンを押しながら動かす必要はありません。形を描いて手を止めた瞬間に動きます。
+- **覚えることがほとんどない。** C＝コピー、V＝貼り付け、X＝切り取りは、キーボードのショートカットと同じ文字です。
+- **普段の動きでは動きにくい。** 普通にマウスを動かしただけでは反応しないように、約 450 時間分の人のマウス操作から学んでいます。全画面のゲームや動画の間は止まります。
+- **あなたの描き方に合わせる準備もあります。** 練習の画面と普段の使い方から、あなたの癖を記録できます（記録から合わせ直す作業は、今は開発者向けの手順です）。記録はこのパソコンの中にだけ置き、外には送りません。
+- **入れるのは 1 ファイルだけ。** 管理者の許可も、ほかの準備も要りません。消すのも Windows の「アプリ」の一覧から。
 
 ## 動きと操作
 
@@ -90,8 +116,15 @@ C・V・X は、キーボードのショートカット（Ctrl+C、Ctrl+V、Ctrl
 
 ## ライセンス
 
-GPL-2.0。
+GPL-2.0。誰でも自由に使い、直し、配れます。
 
 文字の見分けには、学習したモデル（letter-model.json）を使っています。学習には、普段のマウス操作の記録として [Boğaziçi University Mouse Dynamics Dataset](https://data.mendeley.com/datasets/w6cxr8yc7p/2)（Kılıç, Yıldırım, Alptekin, Anarım、CC BY 4.0）を使いました。
 
 画面に重ねて表示する窓の作り方は [WGestures](https://github.com/yingDev/WGestures)（GPL-2.0）を参考にしています。
+
+## English
+
+Nazure is a Windows tool for mouse gestures **without holding any button**: draw a letter and stop.
+C copies, V pastes, X cuts, D deletes, < undoes, > redoes (the letters match the keyboard shortcuts).
+A small learned model spots the letters in ordinary mouse motion and stays quiet during normal use.
+Install with one per-user `.msi` from [Releases](https://github.com/aruiki/Nazure/releases/latest) (no admin rights, .NET included). The interface is in Japanese for now.

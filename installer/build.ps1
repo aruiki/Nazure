@@ -16,8 +16,6 @@ if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
 dotnet publish $proj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o $publish
 if ($LASTEXITCODE -ne 0) { throw "publish failed" }
-# The letter model for people who have not practised (learned from synthetic letters only).
-Copy-Item (Join-Path $here "default-letter-model.json") (Join-Path $publish "letter-model.json") -Force
 
 python (Join-Path $here "make_art.py") $art
 if ($LASTEXITCODE -ne 0) { throw "pictures failed" }

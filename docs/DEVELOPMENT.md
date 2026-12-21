@@ -104,11 +104,11 @@ tests/E2E/bin/Release/net10.0-windows/E2E.exe tests/e2e-result.txt docs/toast.pn
 
 ## 配布（インストーラー）
 - 作り方：`powershell -ExecutionPolicy Bypass -File installer\build.ps1` → `installer\out\Nazure-Setup-<版>.msi`。版は `src/Nazure/Nazure.csproj` の `Version`
-  - .NET を同梱した 1 ファイルの Nazure.exe（self-contained、single file）と、`installer/default-letter-model.json` を入れる
+  - .NET を同梱した 1 ファイルの Nazure.exe（self-contained、single file）と、`src/Nazure/letter-model.json` を入れる
   - 要るもの：.NET 10 SDK、WiX 5（`dotnet tool install -g wix`、UI・Util の拡張）、Python と Pillow
 - 入る先：`%LOCALAPPDATA%\Programs\Nazure`（ユーザーごと、管理者不要）。スタートメニュー（`--settings` 付き）と、起動時の自動開始（HKCU の Run）。入れ終わると起動する
 - 設定と記録：`%LOCALAPPDATA%\Nazure`。プログラムの隣に `config.json` か `portable` という名前のファイルがあれば、そちら（開発中の bin はこれ）。アンインストールしても消さない
 - 文字のモデル：`%LOCALAPPDATA%\Nazure\letter-model.json` があればそれ（その人に合わせたもの）、なければ同梱のもの
-- 同梱のモデルは、練習しない人向けに合成だけで学習した synth6（基準 0.98）
+- 同梱のモデル（`src/Nazure/letter-model.json`）は、練習しない人向けに合成だけで学習した synth6（基準 0.98）。作者に合わせた v8 は `_data/` と作者の `%LOCALAPPDATA%\Nazure` にだけ置く。retrain.ps1 は作者用で、作ったモデルを `%LOCALAPPDATA%\Nazure` に入れる
 - 2 回目の起動（スタートメニューなど）は、動いている方に設定の窓を出させて終わる。インストーラーやサインアウトの「閉じて」には隠し窓がすぐ応じる（応じないと 30 秒待たされる）
 - 12/21 確かめたこと：静かに入れる（19 秒）→ 起動して使い方の窓 → スタートメニューから設定の窓 → アンインストール（2 秒）で、プログラム・フォルダ・スタートメニュー・自動開始がすべて消え、設定は残る
