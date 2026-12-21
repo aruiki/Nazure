@@ -32,7 +32,7 @@ MAX_BACK_MS = 2500
 N_SHAPE = 32
 N_SPEED = 16
 N_FEAT = 2 * N_SHAPE + N_SPEED + 4
-LETTERS = ["letterC", "letterV", "letterX", "letterD", "chevronLeft", "chevronRight"]
+LETTERS = ["letterC", "letterV", "letterX", "letterD", "chevronLeft", "chevronRight", "letterS", "letterA"]
 CLASSES = ["none"] + LETTERS
 
 

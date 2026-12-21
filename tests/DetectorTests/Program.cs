@@ -12,6 +12,26 @@ if (args.Length >= 3 && args[0] == "parity")
 {
     return Parity.Run(args[1], args[2]);
 }
+if (args.Length >= 2 && args[0] == "sequences")
+{
+    // pieces of real motion with the direction sequence tools/make_sequences.py gave them
+    int same = 0, all = 0;
+    foreach (var line in File.ReadLines(args[1]))
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(line);
+        var r = doc.RootElement;
+        var t = r.GetProperty("t").EnumerateArray().Select(v => v.GetInt64()).ToArray();
+        var x = r.GetProperty("x").EnumerateArray().Select(v => v.GetInt32()).ToArray();
+        var y = r.GetProperty("y").EnumerateArray().Select(v => v.GetInt32()).ToArray();
+        var pts = t.Select((v, i) => new Sample(v, x[i], y[i])).ToList();
+        var (seq, _) = CustomShapes.Directions(pts);
+        all++;
+        if (seq == r.GetProperty("seq").GetString()) same++;
+        else if (all - same <= 5) Console.WriteLine($"違う: C# {seq} / Python {r.GetProperty("seq").GetString()}");
+    }
+    Console.WriteLine($"方向の並び: {same}/{all} が一致");
+    return same == all ? 0 : 1;
+}
 if (args.Length >= 2 && args[0] == "eval")
 {
     return Eval.Run(args[1]);

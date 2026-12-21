@@ -16,6 +16,8 @@ public enum GestureKind
     ChevronLeft,   // ＜
     ChevronRight,  // ＞
     LetterX,
+    LetterS,
+    LetterA,
 }
 
 public readonly record struct Sample(long T, int X, int Y);

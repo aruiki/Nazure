@@ -19,6 +19,8 @@ internal static class GestureShapes
         new(GestureKind.LetterD, "D", "まっすぐ下ろして上へ戻り、右へ丸くふくらませて下へ"),
         new(GestureKind.ChevronLeft, "＜", "右上から左へ、折り返して右下へ"),
         new(GestureKind.ChevronRight, "＞", "左上から右へ、折り返して左下へ"),
+        new(GestureKind.LetterS, "S", "右上から上を左へ回り、真ん中から右へふくらませて左下へ"),
+        new(GestureKind.LetterA, "A", "左下から右上へ、折り返して右下へ（横棒は要りません）"),
         new(GestureKind.ShakeHorizontal, "横にブルブル", "左右に小刻みに振る"),
         new(GestureKind.ShakeVertical, "縦にブルブル", "上下に小刻みに振る"),
         new(GestureKind.CircleCounterClockwise, "左回りに 2 周", "反時計回りにくるくる 2 周"),
@@ -27,7 +29,8 @@ internal static class GestureShapes
     ];
 
     public static bool IsLetter(GestureKind k) => k is GestureKind.LetterC or GestureKind.LetterV or GestureKind.LetterX
-        or GestureKind.LetterD or GestureKind.ChevronLeft or GestureKind.ChevronRight;
+        or GestureKind.LetterD or GestureKind.ChevronLeft or GestureKind.ChevronRight
+        or GestureKind.LetterS or GestureKind.LetterA;
 
     /// <summary>Points along the motion, evenly spaced, in the unit square.</summary>
     public static PointF[] Path(GestureKind kind)
@@ -42,6 +45,8 @@ internal static class GestureShapes
                 Arc(0.3f, 0.5f, 0.42f, 0.35f, -90, 90, 32)),
             GestureKind.ChevronLeft => Lines((0.8f, 0.15f), (0.2f, 0.5f), (0.8f, 0.85f)),
             GestureKind.ChevronRight => Lines((0.2f, 0.15f), (0.8f, 0.5f), (0.2f, 0.85f)),
+            GestureKind.LetterS => Concat(Arc(0.5f, 0.33f, 0.24f, 0.18f, -20, -270, 40), Arc(0.5f, 0.67f, 0.26f, 0.18f, -90, 165, 40)),
+            GestureKind.LetterA => Lines((0.2f, 0.85f), (0.5f, 0.15f), (0.8f, 0.85f)),
             GestureKind.ShakeHorizontal => Lines((0.5f, 0.5f), (0.15f, 0.47f), (0.85f, 0.53f), (0.15f, 0.47f), (0.85f, 0.53f), (0.15f, 0.47f), (0.5f, 0.5f)),
             GestureKind.ShakeVertical => Lines((0.5f, 0.5f), (0.47f, 0.15f), (0.53f, 0.85f), (0.47f, 0.15f), (0.53f, 0.85f), (0.47f, 0.15f), (0.5f, 0.5f)),
             GestureKind.CircleCounterClockwise => Spiral(-1),

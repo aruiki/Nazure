@@ -7,6 +7,25 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // For development: --preview-settings <config.json> shows only the settings window, beside a
+        // running copy, changing only that file.
+        int preview = Array.IndexOf(args, "--preview-settings");
+        if (preview >= 0 && preview + 1 < args.Length)
+        {
+            ApplicationConfiguration.Initialize();
+            var path = args[preview + 1];
+            var config = AppConfig.Load(path);
+            var window = Environment.GetEnvironmentVariable("NAZURE_PREVIEW_WINDOW");
+            Form form = window switch
+            {
+                "guide" => new GuideWindow(config),
+                "practice" => new PracticeWindow(new MotionRecorder(Path.GetTempPath()), config.Gestures),
+                _ => new SettingsWindow(config, () => config.Save(path), () => { }, () => { }, () => { }),
+            };
+            Application.Run(form);
+            return;
+        }
+
         using var mutex = new Mutex(true, "Nazure.SingleInstance", out bool first);
         if (!first)
         {

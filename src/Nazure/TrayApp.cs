@@ -15,9 +15,9 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ShortcutWatcher _shortcuts = new();
     private readonly System.Windows.Forms.Timer _snipTimer = new() { Interval = 500 };
     private readonly ToolStripMenuItem _learnItem;
-    private PracticeForm? _practice;
-    private SettingsForm? _settings;
-    private GuideForm? _guide;
+    private PracticeWindow? _practice;
+    private SettingsWindow? _settings;
+    private GuideWindow? _guide;
     private StrokeEvent? _lastFired;
 
     public TrayApp(bool openPractice = false, bool openSettings = false, bool openGuide = false)
@@ -163,8 +163,9 @@ internal sealed class TrayApp : ApplicationContext
             _settings.Activate();
             return;
         }
-        _settings = new SettingsForm(_engine.Config, () => { SaveConfig(); RefreshMenu(); }, OpenGuide, OpenConfig);
-        _settings.FormClosed += (_, _) => _settings = null;
+        _settings = new SettingsWindow(_engine.Config, () => { SaveConfig(); RefreshMenu(); }, OpenGuide, OpenConfig, OpenPractice);
+        _settings.ListeningChanged += _ => UpdateSuppress();
+        _settings.FormClosed += (_, _) => { _settings = null; UpdateSuppress(); };
         _settings.Show();
     }
 
@@ -175,13 +176,13 @@ internal sealed class TrayApp : ApplicationContext
             _guide.Activate();
             return;
         }
-        _guide = new GuideForm(_engine.Config);
-        _engine.SuppressActions = true;
+        _guide = new GuideWindow(_engine.Config);
         _guide.FormClosed += (_, _) =>
         {
             _guide = null;
-            _engine.SuppressActions = _practice is { IsDisposed: false };
+            UpdateSuppress();
         };
+        UpdateSuppress();
         _guide.Show();
         _guide.Activate();
     }
@@ -199,6 +200,7 @@ internal sealed class TrayApp : ApplicationContext
 
         _recorder.OnRaw(e);
         if (_practice is { IsDisposed: false }) _practice.OnRaw(e);
+        if (_settings is { IsDisposed: false, Listening: true }) _settings.OnRaw(e);
     }
 
     /// <summary>
@@ -257,19 +259,26 @@ internal sealed class TrayApp : ApplicationContext
 
     private void OnStroke(StrokeEvent e)
     {
+        if (_settings is { IsDisposed: false, Listening: true })
+        {
+            _settings.Saw(e);
+            return;
+        }
         if (_guide is { IsDisposed: false })
         {
-            _guide.Saw(e.Kind);
+            _guide.Saw(e);
             return;
         }
         if (_practice is { IsDisposed: false }) return;
-        if (e.Kind == GestureKind.None) return;
+        if (e.Kind == GestureKind.None && e.Custom == null) return;
         long t = e.Points[^1].T;
         if (e.Fired) _lastFired = e;
-        var mark = new { type = "judge", t, rule = AppConfig.KeyOf(e.Kind), fired = e.Fired, scale = Math.Round(e.Scale, 3) };
+        var mark = new { type = "judge", t, rule = RuleOf(e), fired = e.Fired, scale = Math.Round(e.Scale, 3) };
         if (e.Fired) Remember(t, mark);
         else if (_recorder.Active) _recorder.Mark(mark);
     }
+
+    private static string RuleOf(StrokeEvent e) => e.Custom?.Key ?? AppConfig.KeyOf(e.Kind);
 
     private void OnShortcut(string keys, long t) => Remember(t, new { type = "key", t, keys });
 
@@ -281,7 +290,7 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
         long t = e.Points[^1].T;
-        var mark = new { type = "wrong", t, rule = AppConfig.KeyOf(e.Kind), scale = Math.Round(e.Scale, 3) };
+        var mark = new { type = "wrong", t, rule = RuleOf(e), scale = Math.Round(e.Scale, 3) };
         if (_recorder.Active)
         {
             _recorder.Mark(mark);
@@ -306,17 +315,21 @@ internal sealed class TrayApp : ApplicationContext
             _practice.Activate();
             return;
         }
-        _practice = new PracticeForm(_recorder, _engine.Config.Gestures);
-        _engine.SuppressActions = true;
+        _practice = new PracticeWindow(_recorder, _engine.Config.Gestures);
         UpdateRecording();
         _practice.FormClosed += (_, _) =>
         {
             _practice = null;
-            _engine.SuppressActions = _guide is { IsDisposed: false };
+            UpdateSuppress();
             UpdateRecording();
         };
+        UpdateSuppress();
         _practice.Show();
     }
+
+    /// <summary>No actions run while the guide or practice is open, or a new shape is being drawn.</summary>
+    private void UpdateSuppress() => _engine.SuppressActions =
+        _guide is { IsDisposed: false } || _practice is { IsDisposed: false } || _settings is { IsDisposed: false, Listening: true };
 
     private void UpdateRecording() =>
         _recorder.Active = _engine.Config.RecordDaily || _practice is { IsDisposed: false };
@@ -382,7 +395,7 @@ internal sealed class TrayApp : ApplicationContext
         _recordItem.Checked = _engine.Config.RecordDaily;
         _learnItem.Checked = _engine.Config.LearnFromUse;
         // Watch the keyboard only for the shortcuts the gestures stand in for, and only while learning from use.
-        _shortcuts.Watch(_engine.Config.Actions.Values.Select(a => a.Keys ?? "").Where(k => k.Length > 0));
+        _shortcuts.Watch(_engine.Config.AllActions.Select(a => a.Keys ?? "").Where(k => k.Length > 0));
         if (_engine.Config.Enabled && (_engine.Config.LearnFromUse || _engine.Config.RecordDaily)) _shortcuts.Start();
         else _shortcuts.Stop();
         UpdateRecording();

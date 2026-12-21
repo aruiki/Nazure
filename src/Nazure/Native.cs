@@ -23,6 +23,7 @@ internal static class Native
     public const uint INPUT_KEYBOARD = 1;
     public const uint KEYEVENTF_EXTENDEDKEY = 0x1;
     public const uint KEYEVENTF_KEYUP = 0x2;
+    public const uint KEYEVENTF_UNICODE = 0x4;
 
     public const int SW_HIDE = 0;
     public const int SW_SHOWNOACTIVATE = 4;

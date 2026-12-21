@@ -12,8 +12,21 @@ public sealed class GestureAction
     /// <summary>Key combination such as "Ctrl+C", "Ctrl+Shift+Z" or "Delete".</summary>
     public string? Keys { get; set; }
 
-    /// <summary>Something to open instead of keys, such as "ms-screenclip:" or a program path.</summary>
+    /// <summary>Something to open instead of keys: a program, file, folder, web page or "ms-screenclip:".</summary>
     public string? Run { get; set; }
+
+    /// <summary>Text to type, as if typed on the keyboard (a line break presses Enter).</summary>
+    public string? Text { get; set; }
+
+    /// <summary>How many times to press the keys (volume steps are small). 1 when left out.</summary>
+    public int? Repeat { get; set; }
+
+    /// <summary>In an app's own settings: this motion does nothing there.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Off { get; set; }
+
+    [JsonIgnore]
+    public bool IsEmpty => string.IsNullOrWhiteSpace(Keys) && string.IsNullOrWhiteSpace(Run) && string.IsNullOrEmpty(Text);
 }
 
 public sealed class AppConfig
@@ -57,7 +70,8 @@ public sealed class AppConfig
 
     /// <summary>
     /// What each motion does. Keys: scribble, shakeHorizontal, shakeVertical, shakeSlash, shakeBackslash,
-    /// circleClockwise, circleCounterClockwise, letterC, letterV, letterD, letterX, chevronLeft, chevronRight.
+    /// circleClockwise, circleCounterClockwise, letterC, letterV, letterD, letterX, chevronLeft, chevronRight,
+    /// letterS, letterA.
     /// Leave one out to turn it off (scribble is off by default: delete is on the letter D).
     /// </summary>
     public Dictionary<string, GestureAction> Actions { get; set; } = new()
@@ -72,12 +86,45 @@ public sealed class AppConfig
         ["shakeVertical"] = new() { Label = "貼り付け", Keys = "Ctrl+V" },
         ["circleCounterClockwise"] = new() { Label = "元に戻す", Keys = "Ctrl+Z" },
         ["circleClockwise"] = new() { Label = "やり直し", Keys = "Ctrl+Y" },
+        ["letterS"] = new() { Label = "保存", Keys = "Ctrl+S" },
+        ["letterA"] = new() { Label = "すべて選択", Keys = "Ctrl+A" },
     };
+
+    /// <summary>
+    /// Changes for one app: process name (without .exe) to motions, same keys as Actions. A motion
+    /// left out does what it does everywhere; one with "off": true does nothing in that app.
+    /// </summary>
+    public Dictionary<string, Dictionary<string, GestureAction>> Apps { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public static string KeyOf(GestureKind kind) => JsonNamingPolicy.CamelCase.ConvertName(kind.ToString());
 
     public GestureAction? ActionFor(GestureKind kind) =>
         kind == GestureKind.None ? null : Actions.TryGetValue(KeyOf(kind), out var a) ? a : null;
+
+    /// <summary>What the motion (a GestureKind key, or a custom shape's key) does with this app in front.</summary>
+    public GestureAction? ActionFor(string key, string? app)
+    {
+        if (app != null && OwnActions(app) is { } own && own.TryGetValue(key, out var a))
+            return a.Off || a.IsEmpty ? null : a;
+        return Actions.TryGetValue(key, out var g) && !g.IsEmpty ? g : null;
+    }
+
+    /// <summary>Shapes the person registered themselves (their actions are in Actions under shape.Key).</summary>
+    public List<CustomShape> CustomShapes { get; set; } = [];
+
+    /// <summary>The app's own settings, if it has any (names compared without case and .exe).</summary>
+    public Dictionary<string, GestureAction>? OwnActions(string app)
+    {
+        app = Path.GetFileNameWithoutExtension(app);
+        foreach (var (name, map) in Apps)
+            if (string.Equals(Path.GetFileNameWithoutExtension(name), app, StringComparison.OrdinalIgnoreCase))
+                return map;
+        return null;
+    }
+
+    /// <summary>Every action set anywhere (for watching their shortcuts being typed by hand).</summary>
+    [JsonIgnore]
+    public IEnumerable<GestureAction> AllActions => Actions.Values.Concat(Apps.Values.SelectMany(m => m.Values));
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

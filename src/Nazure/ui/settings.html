@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Nazure の設定</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .hero { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+  .hero img { width: 52px; height: 52px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .app-row { min-height: 60px; }
+  .app-row .appname { font-weight: 600; }
+  .motion .icon svg, .custom .icon svg { display: block; }
+  .motion .title b { font-weight: 600; margin-right: 6px; }
+  .arrows { letter-spacing: 2px; font-size: 13px; color: var(--sub); }
+  .addrow { min-height: 56px; }
+  .addrow .plus { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; background: var(--item-hover); font-size: 20px; color: var(--accent-text); }
+  .apps-list .row { min-height: 48px; padding-left: 72px; }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 28px 2px 0; }
+  .version { margin: 14px 2px 0; }
+  .section-note { margin: -2px 2px 8px; }
+  .empty-own { color: var(--sub); font-size: 12px; }
+
+  /* registering a shape */
+  .reg-lead { color: var(--sub); margin: 0 0 14px; }
+  .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .slot {
+    aspect-ratio: 1; border-radius: 8px; position: relative;
+    background: var(--control); border: 1px dashed var(--control-border-bottom);
+    display: grid; place-items: center; overflow: hidden;
+  }
+  .slot.filled { border-style: solid; border-color: var(--control-border); }
+  .slot.next { border-color: var(--accent); border-width: 2px; }
+  .slot .num { position: absolute; top: 6px; left: 10px; font-size: 12px; color: var(--faint); }
+  .slot .seq { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 13px; letter-spacing: 2px; color: var(--sub); }
+  .slot .wait { color: var(--faint); font-size: 12px; text-align: center; padding: 0 10px; }
+  .slot.next .wait { color: var(--accent-text); }
+  .pulse { width: 10px; height: 10px; border-radius: 5px; background: var(--accent); margin: 0 auto 8px; animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.6); opacity: .35; } }
+  .reg-msg { min-height: 20px; margin: 14px 0 0; font-size: 13px; }
+  .reg-msg.bad { color: var(--bad); }
+  .verdict { margin-top: 16px; padding: 12px 14px; border-radius: 8px; display: flex; gap: 12px; align-items: flex-start; }
+  .verdict.good { background: var(--good-bg); }
+  .verdict.bad { background: var(--bad-bg); }
+  .verdict .mark { font-size: 18px; line-height: 20px; }
+  .verdict.good .mark { color: var(--good); }
+  .verdict.bad .mark { color: var(--bad); }
+  .verdict .small { margin-top: 2px; }
+  .reg-action { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  .reg-action .drop { width: 260px; }
+</style>
+</head>
+<body>
+<main class="page" id="page"></main>
+<script src="common.js"></script>
+<script>
+"use strict";
+let S = null;          // what the program sent
+let app = null;        // the app whose own settings are shown, or null for every app
+let reg = null;        // registering a new shape: { drawings: [], dialog }
+
+nazure.on("state", m => { S = m; render(); });
+
+// ---------------------------------------------------------------- actions
+
+const sameAction = (a, b) => a && b && a.label === b.label && (a.keys || null) === (b.keys || null)
+  && (a.run || null) === (b.run || null) && (a.text || null) === (b.text || null) && (a.repeat || 1) === (b.repeat || 1);
+const isEmpty = a => !a || (!a.keys && !a.run && !a.text);
+const nameOf = a => a ? (a.label || a.keys || a.run || "文章を入力") : "使わない";
+
+/** What a motion does in the app shown: {action, own}. */
+function current(key) {
+  if (app) {
+    const own = ownOf(app);
+    if (own && key in own) { const a = own[key]; return { action: a.off || isEmpty(a) ? null : a, own: true }; }
+  }
+  const a = S.actions[key];
+  return { action: isEmpty(a) ? null : a, own: false };
+}
+function ownOf(name) {
+  const k = Object.keys(S.own).find(n => n.replace(/\.exe$/i, "").toLowerCase() === name.toLowerCase());
+  return k ? S.own[k] : null;
+}
+
+function setAction(key, action, inherit = false) {
+  nazure.send({ type: "action", app, key, action, inherit });
+}
+
+/** The menu of things a motion can do. pick(action|null|"inherit"); key given: file/folder pickers set it directly. */
+function actionMenuItems(cur, inherited, pick, key) {
+  const item = a => ({
+    label: a.label, checked: !inherited && sameAction(cur, a),
+    hint: a.run === "ms-screenclip:" ? "" : hintOf(a.keys), onClick: () => pick(a),
+  });
+  const items = S.menu.common.map(item);
+  for (const g of S.menu.groups) {
+    items.push({ label: g.name, checked: !inherited && g.items.some(a => sameAction(cur, a)), children: g.items.map(item) });
+  }
+  const preset = [...S.menu.common, ...S.menu.groups.flatMap(g => g.items)].some(a => sameAction(cur, a));
+  if (!inherited && cur && !preset) items.push("-", { label: nameOf(cur), checked: true, onClick: () => {} });
+  items.push("-",
+    { label: "アプリやファイルを開く…", onClick: () => nazure.send({ type: "pickFile", app, key }) },
+    { label: "フォルダーを開く…", onClick: () => nazure.send({ type: "pickFolder", app, key }) },
+    { label: "Web ページを開く…", onClick: () => askUrl(pick) },
+    { label: "文章を入力…", onClick: () => askText(pick) },
+    { label: "キーを指定…", onClick: () => askKeys(pick) },
+    "-");
+  if (app && key) items.push({ label: "いつもと同じ", checked: inherited, onClick: () => pick("inherit") });
+  items.push({ label: "使わない", checked: !inherited && !cur, onClick: () => pick(null) });
+  return items;
+}
+const MEDIA = ["MediaPlayPause", "MediaNextTrack", "MediaPreviousTrack", "VolumeUp", "VolumeDown", "VolumeMute"];
+const hintOf = k => !k || MEDIA.includes(k) ? "" : k;
+
+function actionButton(key) {
+  const { action, own } = current(key);
+  const inherited = !!app && !own;
+  const label = inherited ? `いつもと同じ（${nameOf(action)}）` : nameOf(action);
+  return dropButton(label, inherited, b => {
+    const c = current(key);
+    showMenu(b, actionMenuItems(c.action, !!app && !c.own, a => {
+      if (a === "inherit") setAction(key, null, true); else setAction(key, a);
+    }, key));
+  });
+}
+
+// ---------------------------------------------------------------- asking for details
+
+function askUrl(pick) {
+  const url = el("input", { type: "text", placeholder: "例：https://www.google.com/" });
+  const name = el("input", { type: "text", placeholder: "空のままでもかまいません" });
+  const d = openDialog("Web ページを開く", [
+    el("label", { class: "field", text: "開くページのアドレス" }), url,
+    el("label", { class: "field", text: "動いたときに出す名前" }), name,
+  ], [
+    { label: "決める", accent: true, disabled: true, onClick: () => {
+      let u = url.value.trim(); if (!u.includes("://")) u = "https://" + u;
+      let host = u; try { host = new URL(u).host; } catch {}
+      pick({ label: name.value.trim() || host, run: u });
+    } },
+    { label: "やめる" },
+  ]);
+  const ok = d.foot.querySelector("button.accent");
+  url.addEventListener("input", () => ok.disabled = !url.value.trim());
+  url.addEventListener("keydown", e => { if (e.key === "Enter" && !ok.disabled) ok.click(); });
+}
+
+function askText(pick) {
+  const text = el("textarea", { placeholder: "例：いつもお世話になっております。" });
+  const name = el("input", { type: "text", placeholder: "空のままでもかまいません" });
+  const d = openDialog("文章を入力", [
+    el("label", { class: "field", text: "入力する文章（改行も入れられます）" }), text,
+    el("label", { class: "field", text: "動いたときに出す名前" }), name,
+  ], [
+    { label: "決める", accent: true, disabled: true, onClick: () => {
+      const first = text.value.split("\n")[0].trim();
+      pick({ label: name.value.trim() || (first.length > 10 ? first.slice(0, 10) + "…" : first), text: text.value.replace(/\r\n/g, "\n") });
+    } },
+    { label: "やめる" },
+  ]);
+  const ok = d.foot.querySelector("button.accent");
+  text.addEventListener("input", () => ok.disabled = !text.value.trim());
+}
+
+const KEYNAMES = {
+  ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Up", ArrowDown: "Down", Enter: "Enter", NumpadEnter: "Enter",
+  Tab: "Tab", Space: "Space", Backspace: "Back", Delete: "Delete", Insert: "Insert", Home: "Home", End: "End",
+  PageUp: "PageUp", PageDown: "PageDown", Escape: "Esc", PrintScreen: "PrintScreen", Pause: "Pause",
+};
+function keyName(e) {
+  const c = e.code;
+  if (/^Key[A-Z]$/.test(c)) return c.slice(3);
+  if (/^Digit\d$/.test(c)) return c.slice(5);
+  if (/^Numpad\d$/.test(c)) return "NumPad" + c.slice(6);
+  if (/^F\d{1,2}$/.test(c)) return c;
+  return KEYNAMES[c] || null;
+}
+function askKeys(pick) {
+  let keys = "";
+  const box = el("div", { class: "keybox empty", text: "（まだ押されていません）" });
+  const name = el("input", { type: "text", placeholder: "空のままでもかまいません" });
+  const d = openDialog("キーを指定", [
+    el("p", { class: "small", style: "margin:0", text: "送りたいキーを、いま押してください。Ctrl・Shift・Alt と組み合わせられます。" }),
+    box,
+    el("label", { class: "field", text: "動いたときに出す名前" }), name,
+  ], [
+    { label: "決める", accent: true, disabled: true, onClick: () => pick({ label: name.value.trim() || keys, keys }) },
+    { label: "やめる" },
+  ]);
+  d.keepOnEscape = true;
+  const ok = d.foot.querySelector("button.accent");
+  const onKey = e => {
+    if (document.activeElement === name) return;
+    if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
+    e.preventDefault(); e.stopPropagation();
+    const k = keyName(e);
+    if (!k) return;
+    const parts = [];
+    if (e.ctrlKey) parts.push("Ctrl");
+    if (e.shiftKey) parts.push("Shift");
+    if (e.altKey) parts.push("Alt");
+    if (e.metaKey) parts.push("Win");
+    if (k === "Esc" && !parts.length) { d.close(); return; }
+    parts.push(k);
+    keys = parts.join("+");
+    box.textContent = keys;
+    box.classList.remove("empty");
+    ok.disabled = false;
+  };
+  document.addEventListener("keydown", onKey, true);
+  d.onClose = () => document.removeEventListener("keydown", onKey, true);
+  setTimeout(() => document.activeElement?.blur(), 40);
+}
+
+// ---------------------------------------------------------------- choosing apps
+
+let appsWanted = null;
+nazure.on("openApps", m => appsWanted && appsWanted(m.names));
+nazure.on("program", m => {
+  if (m.purpose === "exclude") nazure.send({ type: "exclude", name: m.name, add: true });
+  else { app = m.name; nazure.send({ type: "appAdd", name: m.name }); }
+});
+nazure.on("picked", m => pickedWanted && pickedWanted(m.action));
+let pickedWanted = null;
+
+function withOpenApps(anchor, purpose, make) {
+  appsWanted = names => { appsWanted = null; showMenu(anchor, make(names)); };
+  nazure.send({ type: "openApps", purpose });
+}
+
+function appMenu(b) {
+  withOpenApps(b, "app", names => {
+    const have = Object.keys(S.own).sort((a, c) => a.localeCompare(c));
+    const add = names.filter(n => !ownOf(n)).map(n => ({ label: n, onClick: () => { app = n; nazure.send({ type: "appAdd", name: n }); } }));
+    if (add.length) add.push("-");
+    add.push({ label: "プログラムのファイルを選ぶ…", onClick: () => nazure.send({ type: "pickProgram", purpose: "app" }) });
+    const items = [{ label: "すべてのアプリ", checked: !app, onClick: () => { app = null; render(); } }];
+    for (const n of have) items.push({ label: n, checked: app && app.toLowerCase() === n.toLowerCase(), onClick: () => { app = n; render(); } });
+    items.push("-", { label: "アプリを追加", children: add });
+    if (app) {
+      const name = app;
+      items.push({ label: `${name} の設定を消す`, danger: true, onClick: () => { app = null; nazure.send({ type: "appRemove", name }); } });
+    }
+    return items;
+  });
+}
+
+function excludeMenu(b) {
+  withOpenApps(b, "exclude", names => {
+    const items = names.filter(n => !S.excluded.some(x => x.toLowerCase() === n.toLowerCase()))
+      .map(n => ({ label: n, onClick: () => nazure.send({ type: "exclude", name: n, add: true }) }));
+    if (items.length) items.push("-");
+    items.push({ label: "プログラムのファイルを選ぶ…", onClick: () => nazure.send({ type: "pickProgram", purpose: "exclude" }) });
+    return items;
+  });
+}
+
+// ---------------------------------------------------------------- the page
+
+function row({ icon, title, desc, end, cls }) {
+  return el("div", { class: "row" + (cls ? " " + cls : "") },
+    icon ? el("div", { class: "icon" }, icon) : null,
+    el("div", { class: "text" }, el("span", { class: "title" }, title), desc ? el("span", { class: "desc" }, desc) : null),
+    el("div", { class: "end" }, end));
+}
+const setter = name => v => nazure.send({ type: "set", name, value: v });
+const link = (text, what) => el("a", { class: "link", tabindex: 0, text, onclick: () => nazure.send({ type: "link", what }) });
+
+function perHourText(r) {
+  if (r <= 0) return "普段の操作で出たことのない形";
+  const hours = 1 / r;
+  if (hours >= 100) return `普段の操作で ${Math.round(hours / 10) * 10} 時間に 1 回ほど`;
+  return `普段の操作で ${hours >= 10 ? Math.round(hours) : hours.toFixed(1)} 時間に 1 回ほど`;
+}
+
+function render() {
+  if (!S) return;
+  if (app && !ownOf(app)) app = null;
+  const page = document.getElementById("page");
+  const scroll = document.scrollingElement.scrollTop;
+  const kids = [];
+
+  kids.push(el("div", { class: "hero" },
+    el("img", { src: "icon.png", alt: "" }),
+    el("div", {}, el("h1", { text: "Nazure" }),
+      el("p", { class: "lead", text: "決まった形をマウスで描いて手を止めると、その操作が動きます。ボタンは押しません。" }))));
+
+  kids.push(el("div", { class: "card", style: "margin-top:20px" },
+    row({ title: "使う", desc: "オフにすると、描いても何も起きません。通知領域のアイコンからも切り替えられます。", end: toggle(S.enabled, setter("enabled")) })));
+
+  // ---- motions
+  kids.push(el("h2", { text: "動きと操作" }));
+  kids.push(el("div", { class: "card" },
+    row({ cls: "app-row", title: "設定するアプリ",
+      desc: app ? `${app} の上でだけ、ここでの設定が使われます。` : "アプリごとに、同じ形で別の操作をさせられます。",
+      end: dropButton(app || "すべてのアプリ", false, appMenu) })));
+  const motions = el("div", { class: "card" });
+  for (const s of S.shapes) {
+    motions.append(row({ cls: "motion", icon: shapeSvg(s.path), title: s.name, desc: s.how, end: actionButton(s.key) }));
+  }
+  kids.push(motions);
+  kids.push(el("p", { class: "note", text: "C 以外は、一度手を止めてから描き始めてください。移動の途中で偶然似た形になっても動かないようにするためです。" }));
+
+  // ---- own shapes
+  kids.push(el("h2", { text: "自分の形" }));
+  kids.push(el("p", { class: "note section-note", text: "好きな形を描いて登録できます。描く前と描き終わりに、手を止めます。" }));
+  const own = el("div", { class: "card" });
+  for (const c of S.custom) {
+    const del = el("button", { class: "quiet", title: "この形を消す", "aria-label": "この形を消す", onclick: () => confirmDelete(c) }, trashIcon());
+    own.append(row({ cls: "custom", icon: shapeSvg(c.picture), title: c.name,
+      desc: el("span", {}, el("span", { class: "arrows", text: c.arrows.join(" ・ ") }), "　", perHourText(c.perHour)),
+      end: [actionButton(c.key), del] }));
+  }
+  own.append(el("div", { class: "row addrow" },
+    el("div", { class: "icon" }, el("div", { class: "plus", text: "+" })),
+    el("div", { class: "text" }, el("span", { class: "title", text: "形を登録する" }),
+      el("span", { class: "desc", text: "3 回描くと、普段のマウス操作と取り違えにくい形かどうかを確かめてから登録します。" })),
+    el("div", { class: "end" }, el("button", { class: "accent", text: "描いて登録", onclick: startRegister }))));
+  kids.push(own);
+
+  // ---- when to stay quiet
+  kids.push(el("h2", { text: "動かさない場面" }));
+  const quiet = el("div", { class: "card" },
+    row({ title: "全画面のときは動かさない", desc: "ゲームや動画を全画面で見ている間は反応しません。", end: toggle(S.ignoreFullscreen, setter("ignoreFullscreen")) }),
+    row({ title: "動かさないアプリ", desc: "ここに入れたアプリの上では反応しません。", end: el("button", { text: "アプリを追加", onclick: e => excludeMenu(e.currentTarget) }) }));
+  kids.push(quiet);
+  if (S.excluded.length) {
+    const list = el("div", { class: "card apps-list" });
+    for (const n of S.excluded)
+      list.append(el("div", { class: "row compact" }, el("div", { class: "text", text: n }),
+        el("div", { class: "end" }, el("button", { text: "外す", onclick: () => nazure.send({ type: "exclude", name: n, add: false }) }))));
+    kids.push(list);
+  }
+
+  // ---- other
+  kids.push(el("h2", { text: "そのほか" }));
+  kids.push(el("div", { class: "card" },
+    row({ title: "Windows の起動時に始める", desc: "パソコンを起動すると、自動で使える状態になります。", end: toggle(S.startup, setter("startup")) }),
+    row({ title: "使った場面から学ぶ", desc: "動いたときと、同じショートカットをキーで押したときの前後数秒のマウスの動きを保存して、あなたの描き方に合わせるのに使います。このパソコンの中にだけ保存し、外には送りません。", end: toggle(S.learnFromUse, setter("learnFromUse")) })));
+
+  kids.push(el("div", { class: "foot-links" },
+    link("使い方を見る", "guide"), link("練習する", "practice"), link("設定ファイルを直接開く", "config"),
+    link("記録の場所を開く", "data"), link("GitHub のページ", "github")));
+  kids.push(el("p", { class: "small version", text: `Nazure ${S.version}　GPL-2.0` }));
+
+  page.replaceChildren(...kids);
+  document.scrollingElement.scrollTop = scroll;
+}
+
+function trashIcon() {
+  const s = svg("svg", { viewBox: "0 0 16 16", width: 16, height: 16 });
+  s.append(svg("path", { d: "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4", fill: "none", stroke: "currentColor", "stroke-width": "1.1", "stroke-linecap": "round", "stroke-linejoin": "round" }));
+  return s;
+}
+
+function confirmDelete(c) {
+  openDialog("この形を消しますか？", el("p", { style: "margin:0", text: `「${c.name}」を消します。割り当てた操作も消えます。` }), [
+    { label: "消す", accent: true, onClick: () => nazure.send({ type: "deleteShape", id: c.id }) },
+    { label: "やめる" },
+  ], { width: 420 });
+}
+
+// ---------------------------------------------------------------- registering a shape
+
+const NEED = 3, MAX_PER_HOUR = 0.25;
+
+function startRegister() {
+  reg = { drawings: [], action: null };
+  const slots = el("div", { class: "slots" });
+  const msg = el("p", { class: "reg-msg" });
+  const verdict = el("div");
+  const body = [
+    el("p", { class: "reg-lead", text: "この窓の上で、登録したい形を描いてください。描く前に手を止め、描き終わったらまた手を止めます。ボタンは押しません。同じ形を 3 回描きます。" }),
+    slots, msg, verdict,
+  ];
+  const d = openDialog("形を登録する", body, [], { width: 600 });
+  reg.d = d; reg.slots = slots; reg.msg = msg; reg.verdict = verdict;
+  d.onClose = () => { reg = null; nazure.send({ type: "listen", on: false }); };
+  nazure.send({ type: "listen", on: true });
+  drawRegister();
+}
+
+nazure.on("drawn", m => {
+  if (!reg || reg.drawings.length >= NEED) return;
+  const say = (t, bad) => { reg.msg.textContent = t; reg.msg.className = "reg-msg" + (bad ? " bad" : ""); };
+  if (m.noData) { say("取り違えにくさを確かめるためのファイルが見つからないので、登録できません。Nazure を入れ直してください。", true); return; }
+  if (!m.seq || m.seq.length < 2) { say("まっすぐ・小さすぎる動きは使えません。角や曲がりのある形を描いてください。", true); return; }
+  if (m.builtin) { say(`いまの形は、もとからある「${m.builtin}」として読まれました。別の形にしてください。`, true); return; }
+  if (m.sameAs) { say(`いまの形は、登録ずみの「${m.sameAs}」と同じに読まれました。別の形にしてください。`, true); return; }
+  reg.drawings.push(m);
+  say(reg.drawings.length < NEED ? `${reg.drawings.length} 回目を受け取りました。手を止めてから、もう一度どうぞ。` : "3 回そろいました。");
+  drawRegister();
+});
+
+function judgeRegister() {
+  const seqs = [...new Set(reg.drawings.map(d => d.seq))];
+  const perHour = seqs.reduce((s, q) => s + (reg.drawings.find(d => d.seq === q).perHour || 0), 0);
+  return { seqs, perHour, ok: perHour <= MAX_PER_HOUR };
+}
+
+function drawRegister() {
+  const { slots, verdict, d } = reg;
+  slots.replaceChildren();
+  for (let i = 0; i < NEED; i++) {
+    const g = reg.drawings[i];
+    const s = el("div", { class: "slot" + (g ? " filled" : i === reg.drawings.length ? " next" : "") }, el("span", { class: "num", text: `${i + 1}` }));
+    if (g) { s.append(shapeSvg(g.picture, { size: 120, width: 4 }), el("span", { class: "seq", text: g.arrows })); }
+    else if (i === reg.drawings.length) s.append(el("div", { class: "wait" }, el("div", { class: "pulse" }), "描いて、手を止める"));
+    else s.append(el("div", { class: "wait", text: "　" }));
+    slots.append(s);
+  }
+  verdict.replaceChildren();
+  const again = { label: "描き直す", onClick: () => { reg.drawings = []; reg.msg.textContent = ""; drawRegister(); return false; } };
+  if (reg.drawings.length < NEED) { d.setButtons([again, "spacer", { label: "やめる" }]); return; }
+
+  nazure.send({ type: "listen", on: false });
+  const j = judgeRegister();
+  const often = j.perHour > 0 ? perHourText(j.perHour) + "この形になります" : "普段のマウス操作では、この形になったことがありません";
+  if (j.ok) {
+    verdict.append(el("div", { class: "verdict good" }, el("span", { class: "mark", text: "✓" }),
+      el("div", {}, el("div", { text: "登録できます。普段の操作と取り違えにくい形です。" }),
+        el("div", { class: "small", text: `約 570 時間分の、人の普段のマウス操作で確かめました。${often}。` }))));
+    const name = el("input", { type: "text", value: reg.drawings[0].arrows });
+    const pickBtn = dropButton("使わない", true, b => showMenu(b, actionMenuItems(reg.action, false, a => {
+      reg.action = a === "inherit" ? null : a; pickBtn.set(nameOf(reg.action), !reg.action);
+    }, null)));
+    pickedWanted = a => { reg.action = a; pickBtn.set(nameOf(a), false); };
+    verdict.append(el("label", { class: "field", text: "名前" }), name,
+      el("div", { class: "reg-action" }, el("span", { text: "描いたときの操作" }), pickBtn));
+    d.setButtons([again, "spacer", { label: "登録する", accent: true, onClick: () => {
+      const best = reg.drawings.reduce((a, b) => a.side <= b.side ? a : b);
+      nazure.send({ type: "saveShape", name: name.value.trim() || reg.drawings[0].arrows, sequences: j.seqs,
+        minSide: Math.min(...reg.drawings.map(x => x.side)), picture: reg.drawings[0].picture, action: reg.action });
+    } }, { label: "やめる" }]);
+    setTimeout(() => name.focus(), 30);
+  } else {
+    verdict.append(el("div", { class: "verdict bad" }, el("span", { class: "mark", text: "!" }),
+      el("div", {}, el("div", { text: "普段のマウス操作でよく出る形なので、登録できません。" }),
+        el("div", { class: "small", text: `${often}（4 時間に 1 回より少ない形にしています）。角をもうひとつ増やすと、取り違えにくくなります。` }))));
+    d.setButtons([again, "spacer", { label: "やめる" }]);
+  }
+}
+</script>
+</body>
+</html>

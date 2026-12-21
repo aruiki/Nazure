@@ -10,18 +10,60 @@ internal static class ActionRunner
         Keys.Delete, Keys.Insert, Keys.Home, Keys.End, Keys.PageUp, Keys.PageDown,
         Keys.Left, Keys.Right, Keys.Up, Keys.Down, Keys.LWin, Keys.RWin, Keys.Apps,
         Keys.PrintScreen, Keys.Divide, Keys.NumLock,
+        Keys.VolumeUp, Keys.VolumeDown, Keys.VolumeMute,
+        Keys.MediaPlayPause, Keys.MediaNextTrack, Keys.MediaPreviousTrack, Keys.MediaStop,
+        Keys.BrowserBack, Keys.BrowserForward, Keys.BrowserRefresh,
     ];
 
     public static void Run(GestureAction action)
     {
         if (!string.IsNullOrWhiteSpace(action.Run))
         {
-            Process.Start(new ProcessStartInfo(action.Run) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(action.Run.Trim().Trim('"')) { UseShellExecute = true });
+            return;
+        }
+        if (!string.IsNullOrEmpty(action.Text))
+        {
+            SendText(action.Text);
             return;
         }
         if (!string.IsNullOrWhiteSpace(action.Keys))
-            SendCombo(action.Keys);
+            for (int i = 0, n = Math.Clamp(action.Repeat ?? 1, 1, 20); i < n; i++)
+                SendCombo(action.Keys);
     }
+
+    /// <summary>Types text as Unicode characters; a line break presses Enter, a tab presses Tab.</summary>
+    public static void SendText(string text)
+    {
+        var inputs = new List<Native.INPUT>();
+        foreach (var ch in text.Replace("\r\n", "\n"))
+        {
+            if (ch == '\n' || ch == '\t')
+            {
+                var k = ch == '\n' ? Keys.Enter : Keys.Tab;
+                inputs.Add(Key(k, up: false));
+                inputs.Add(Key(k, up: true));
+                continue;
+            }
+            inputs.Add(Unicode(ch, up: false));
+            inputs.Add(Unicode(ch, up: true));
+        }
+        var arr = inputs.ToArray();
+        if (arr.Length > 0) Native.SendInput((uint)arr.Length, arr, Marshal.SizeOf<Native.INPUT>());
+    }
+
+    private static Native.INPUT Unicode(char ch, bool up) => new()
+    {
+        type = Native.INPUT_KEYBOARD,
+        U = new Native.InputUnion
+        {
+            ki = new Native.KEYBDINPUT
+            {
+                wScan = ch,
+                dwFlags = Native.KEYEVENTF_UNICODE | (up ? Native.KEYEVENTF_KEYUP : 0),
+            },
+        },
+    };
 
     /// <summary>Parses "Ctrl+Shift+Z" style text into virtual keys.</summary>
     public static List<Keys> Parse(string combo)

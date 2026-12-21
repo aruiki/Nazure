@@ -5,7 +5,10 @@ using System.Text;
 namespace Nazure;
 
 /// <summary>One stroke (motion between two rests), what the rules made of it, and whether an action ran.</summary>
-internal sealed record StrokeEvent(List<Sample> Points, GestureKind Kind, double Scale, bool Fired);
+/// Piece: the motion since the hand last stopped (what the person's own shapes are judged on), and
+/// Custom: the person's own shape it was, if any.
+internal sealed record StrokeEvent(List<Sample> Points, GestureKind Kind, double Scale, bool Fired,
+    List<Sample>? Piece = null, CustomShape? Custom = null);
 
 internal enum RawKind { Move, LeftDown, LeftUp, RightDown, RightUp, OtherDown, OtherUp }
 
@@ -26,6 +29,8 @@ internal sealed class GestureEngine : IDisposable
     private readonly List<Sample> _samples = new(1024);
     // Motion since the last click, kept across rests (the learned spotter looks back over it).
     private readonly List<Sample> _history = new(1024);
+    // whether _history began right after a stop (a click or a gesture), not cut by KeepMs
+    private bool _historyFromStop = true;
     private IntPtr _hook;
     private AppConfig _config;
     private long _lastMove;
@@ -115,6 +120,7 @@ internal sealed class GestureEngine : IDisposable
             {
                 _samples.Clear();
                 _history.Clear();
+                _historyFromStop = true;
                 return;
             }
             long t = Environment.TickCount64;
@@ -125,6 +131,7 @@ internal sealed class GestureEngine : IDisposable
                 int old = 0;
                 while (old < _history.Count && t - _history[old].T > KeepMs) old++;
                 _history.RemoveRange(0, old);
+                _historyFromStop = false;
             }
             _lastMove = t;
             if (_samples.Count > 64 && t - _samples[0].T > KeepMs)
@@ -141,6 +148,7 @@ internal sealed class GestureEngine : IDisposable
         {
             _samples.Clear();
             _history.Clear();
+            _historyFromStop = true;
         }
     }
 
@@ -171,20 +179,32 @@ internal sealed class GestureEngine : IDisposable
                 kind = k;
             }
         }
-        if (kind != GestureKind.None) _history.Clear();
+        // the person's own shapes: the motion since the hand last stopped
+        var piece = CustomShapes.Piece(_history, _historyFromStop);
+        CustomShape? custom = null;
+        if (kind == GestureKind.None && piece != null)
+        {
+            custom = CustomShapes.Match(piece, _config.CustomShapes, scale);
+            if (custom != null) Trace($"  own shape: {custom.Name}");
+        }
+        if (kind != GestureKind.None || custom != null)
+        {
+            _history.Clear();
+            _historyFromStop = true;
+        }
         Trace($"rest: {_samples.Count} pts over {last.T - _samples[0].T} ms, scale {scale:F2} -> {kind}");
         var stroke = _samples.ToList();
         _samples.Clear();
 
-        bool fired = !SuppressActions && RunAction(kind, last);
-        if (stroke.Count >= 6) StrokeEnded?.Invoke(new StrokeEvent(stroke, kind, scale, fired));
+        string? key = custom?.Key ?? (kind == GestureKind.None ? null : AppConfig.KeyOf(kind));
+        bool fired = !SuppressActions && key != null && RunAction(key, last);
+        if (stroke.Count >= 6) StrokeEnded?.Invoke(new StrokeEvent(stroke, kind, scale, fired, piece, custom));
     }
 
     /// <summary>The learned letter spotter, or null to use the hand-written rules for letters too.</summary>
     public LetterModel? Model { get; set; }
 
-    private static bool IsLetter(GestureKind k) => k is GestureKind.LetterC or GestureKind.LetterV or GestureKind.LetterX
-        or GestureKind.LetterD or GestureKind.ChevronLeft or GestureKind.ChevronRight;
+    private static bool IsLetter(GestureKind k) => GestureShapes.IsLetter(k);
 
     /// <summary>Raised each time the cursor comes to rest after moving (on the UI thread).</summary>
     public event Action<StrokeEvent>? StrokeEnded;
@@ -192,11 +212,14 @@ internal sealed class GestureEngine : IDisposable
     /// <summary>While true (practice), strokes are judged and reported but no action runs.</summary>
     public bool SuppressActions { get; set; }
 
-    private bool RunAction(GestureKind kind, Sample last)
+    private bool RunAction(string key, Sample last)
     {
-        var action = _config.ActionFor(kind);
+        if (_config.ActionFor(key, null) == null && _config.Apps.Count == 0) return false;
+        var hwnd = Native.GetForegroundWindow();
+        var app = ProcessNameOf(hwnd);
+        var action = _config.ActionFor(key, app);
         if (action == null) return false;
-        if (IsBlockedForeground())
+        if (IsBlockedForeground(hwnd, app))
         {
             Trace("  blocked by foreground rule");
             return false;
@@ -230,26 +253,28 @@ internal sealed class GestureEngine : IDisposable
         }
     }
 
-    private bool IsBlockedForeground()
+    /// <summary>The program name (without .exe) of the window, or null.</summary>
+    public static string? ProcessNameOf(IntPtr hwnd)
     {
-        var hwnd = Native.GetForegroundWindow();
+        if (hwnd == IntPtr.Zero) return null;
+        try
+        {
+            Native.GetWindowThreadProcessId(hwnd, out uint pid);
+            return Process.GetProcessById((int)pid).ProcessName;
+        }
+        catch
+        {
+            return null; // process may have exited
+        }
+    }
+
+    private bool IsBlockedForeground(IntPtr hwnd, string? name)
+    {
         if (hwnd == IntPtr.Zero) return false;
 
-        if (_config.ExcludedApps.Count > 0)
-        {
-            try
-            {
-                Native.GetWindowThreadProcessId(hwnd, out uint pid);
-                var name = Process.GetProcessById((int)pid).ProcessName;
-                if (_config.ExcludedApps.Any(x =>
-                        string.Equals(Path.GetFileNameWithoutExtension(x), name, StringComparison.OrdinalIgnoreCase)))
-                    return true;
-            }
-            catch
-            {
-                // process may have exited
-            }
-        }
+        if (name != null && _config.ExcludedApps.Any(x =>
+                string.Equals(Path.GetFileNameWithoutExtension(x), name, StringComparison.OrdinalIgnoreCase)))
+            return true;
 
         return _config.IgnoreFullscreen && IsFullscreen(hwnd);
     }

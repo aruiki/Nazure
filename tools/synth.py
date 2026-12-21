@@ -15,7 +15,7 @@ import numpy as np
 DT = 8.0  # ms between mouse samples (about 125 Hz)
 
 KINDS = [
-    "letterC", "letterV", "letterX", "letterD", "chevronLeft", "chevronRight",
+    "letterC", "letterV", "letterX", "letterD", "chevronLeft", "chevronRight", "letterS", "letterA",
     "shakeHorizontal", "shakeVertical", "circleCounterClockwise", "circleClockwise",
 ]
 
@@ -121,6 +121,20 @@ def letter_plan(kind, rng, approach=None):
         up = -90 + j(12)
         L = 1.0
         return [(a, a + j(5), L * 1.41), (up, up + j(5), L * rng.uniform(0.8, 1.1)), (c, c + j(5), L * 1.41)]
+    if kind == "letterS":
+        # two round parts: over the top counter-clockwise (from heading up-left round to heading
+        # right at the waist), then the bottom clockwise (round to heading left)
+        start = -150 + j(25)
+        top = rng.uniform(160, 230)
+        bottom = rng.uniform(150, 220)
+        mid = start - top
+        r_top, r_bot = rng.uniform(0.2, 0.3), rng.uniform(0.22, 0.34)
+        return [(start, mid, r_top), (mid + j(10), mid + bottom, r_bot)]
+    if kind == "letterA":
+        # drawn without the bar, like an upside-down V: up to the right, then down to the right
+        a = -64 + j(12)
+        b = 64 + j(12)
+        return [(a + j(4), a + j(6), 1.0), (b + j(6), b + j(6), rng.uniform(0.8, 1.25))]
     if kind == "letterD":
         # the stem ends at the top (down and back up, or drawn upwards), then the bowl goes
         # clockwise on screen: right, round and down, ending at the bottom heading left
@@ -181,7 +195,7 @@ def gesture(kind, rng, scale=1.0, travel=True):
         D = size * rel * (arc_length_for(1.0, sweep) if not shake else 1.0)
         if kind.startswith("circle"):
             D = size * math.pi * abs(b - a) / 360
-        elif kind == "letterC":
+        elif kind in ("letterC", "letterS"):
             # round parts: rel is the radius as a share of the letter's size
             D = size * rel * abs(sweep)
         elif kind == "letterD" and abs(b - a) > 90:
@@ -198,7 +212,7 @@ def gesture(kind, rng, scale=1.0, travel=True):
         # the last stroke of a letter stops short (narrow speed profile), the hand does not drift to a halt
         strokes.append(make_stroke(t, dur, D, deg(a), deg(b), rng, rng.uniform(0.12, 0.24) if letter and last and kind != "letterC" else None))
         # the next stroke starts before this one ends: smooth corners (shakes barely overlap, or they cancel out)
-        sharp = kind in ("letterV", "letterX", "chevronLeft", "chevronRight")
+        sharp = kind in ("letterV", "letterX", "chevronLeft", "chevronRight", "letterA")
         t += dur * (rng.uniform(0.9, 1.05) if shake else rng.uniform(0.6, 0.85) if sharp else rng.uniform(0.65, 0.9))
     if rng.random() < 0.4 and not shake:
         # end flick: a short stroke, often upward or continuing the last direction

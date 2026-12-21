@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Nazure の使い方</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .page { padding-bottom: 96px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 22px; }
+  @media (max-width: 640px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+  .tile { padding: 14px 12px 12px; text-align: center; transition: background .15s; }
+  .tile:hover { background: var(--card-hover); }
+  .tile svg { display: block; margin: 0 auto 8px; }
+  .tile .name { font-size: 18px; font-weight: 600; line-height: 24px; }
+  .tile .does { color: var(--accent-text); font-weight: 600; }
+  .tile .how { font-size: 11px; line-height: 15px; color: var(--sub); margin-top: 6px; min-height: 30px; }
+  .others { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  .other { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+  .other .does { color: var(--sub); font-size: 12px; }
+  .try { margin-top: 28px; padding: 18px 20px; display: flex; align-items: center; gap: 18px; }
+  .try .live { width: 12px; height: 12px; border-radius: 6px; background: var(--accent); flex: none; animation: live 1.6s ease-in-out infinite; }
+  @keyframes live { 50% { opacity: .3; } }
+  .try .what { font-size: 20px; line-height: 28px; font-weight: 600; }
+  .try .what.idle { color: var(--sub); font-weight: 400; font-size: 14px; }
+  .try .what .arrow { color: var(--faint); margin: 0 8px; font-weight: 400; }
+  .try .what .label { color: var(--accent-text); }
+  .pop { animation: pop .35s cubic-bezier(.2, 1.4, .4, 1); }
+  @keyframes pop { from { transform: scale(.8); opacity: 0; } }
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; padding: 16px 36px;
+    display: flex; justify-content: flex-end; gap: 8px;
+    background: var(--dialog-foot); border-top: 1px solid var(--line);
+  }
+  html.mica .bar { background: color-mix(in srgb, var(--page) 82%, transparent); backdrop-filter: blur(24px); }
+  .bar button { min-width: 140px; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 18px; }
+  .step { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+  .step .n { width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent, #fff); font-weight: 600; font-size: 13px; flex: none; }
+</style>
+</head>
+<body>
+<main class="page">
+  <h1>形を描いて、手を止めるだけ</h1>
+  <p class="lead">ボタンは押しません。描き終わって手を止めた瞬間に、カーソルの横に「コピー」のように小さく出て、その操作が動きます。</p>
+  <div class="steps">
+    <div class="card step"><span class="n">1</span><span>文字やファイルを選ぶ</span></div>
+    <div class="card step"><span class="n">2</span><span>マウスで形を描く</span></div>
+    <div class="card step"><span class="n">3</span><span>手を止める</span></div>
+  </div>
+  <div class="grid" id="letters"></div>
+  <p class="note">C 以外は、一度手を止めてから描き始めます。C は移動の流れのまま描けます。</p>
+  <h2 id="others-title">ほかの動き</h2>
+  <div class="others" id="others"></div>
+  <div class="card try">
+    <span class="live"></span>
+    <div>
+      <div class="small">試しに、この窓の上で描いてみてください。この窓が開いている間は、操作は動きません。</div>
+      <div class="what idle" id="what">まだ何も描かれていません</div>
+    </div>
+  </div>
+</main>
+<div class="bar"><button class="accent" id="go">はじめる</button></div>
+<script src="common.js"></script>
+<script>
+"use strict";
+nazure.on("state", m => {
+  const letters = document.getElementById("letters");
+  letters.replaceChildren(...[...m.letters, ...m.custom.map(c => ({ ...c, how: "自分で登録した形" }))].map((s, i) =>
+    el("div", { class: "card tile" },
+      shapeSvg(s.path, { size: 84, width: 5, ghost: true, animate: true, delay: i * 330 }),
+      el("div", { class: "name", text: s.name }),
+      el("div", { class: "does", text: s.label }),
+      el("div", { class: "how", text: s.how }))));
+  const others = document.getElementById("others");
+  others.replaceChildren(...m.others.map(s => el("div", { class: "card other" },
+    shapeSvg(s.path, { size: 30, width: 2.4 }),
+    el("div", {}, el("div", { text: s.name }), el("div", { class: "does", text: s.label })))));
+  document.getElementById("others-title").hidden = !m.others.length;
+});
+nazure.on("saw", m => {
+  const w = document.getElementById("what");
+  w.className = "what pop";
+  w.replaceChildren(el("span", { text: m.name }), el("span", { class: "arrow", text: "→" }),
+    el("span", { class: "label", text: m.label || "（何も割り当てていません）" }));
+});
+const go = document.getElementById("go");
+go.addEventListener("click", () => nazure.send({ type: "close" }));
+document.addEventListener("keydown", e => { if (e.key === "Enter") go.click(); });
+</script>
+</body>
+</html>

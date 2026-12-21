@@ -1,0 +1,255 @@
+/* Nazure: the look shared by every window. Windows 11 style (Fluent): Mica behind, soft cards,
+   light or dark like Windows, the Windows accent colour. */
+
+:root {
+  --accent: #005fb8;
+  --text: #1b1b1b;
+  --sub: #5e5e5e;
+  --faint: #8a8a8a;
+  --page: #f3f3f3;
+  --card: rgba(255, 255, 255, 0.72);
+  --card-hover: rgba(249, 249, 249, 0.9);
+  --card-border: rgba(0, 0, 0, 0.06);
+  --line: rgba(0, 0, 0, 0.07);
+  --control: rgba(255, 255, 255, 0.75);
+  --control-hover: rgba(249, 249, 249, 0.6);
+  --control-press: rgba(249, 249, 249, 0.3);
+  --control-border: rgba(0, 0, 0, 0.073);
+  --control-border-bottom: rgba(0, 0, 0, 0.16);
+  --flyout: rgba(252, 252, 252, 0.96);
+  --flyout-border: rgba(0, 0, 0, 0.1);
+  --item-hover: rgba(0, 0, 0, 0.04);
+  --item-press: rgba(0, 0, 0, 0.024);
+  --smoke: rgba(0, 0, 0, 0.3);
+  --dialog: #fbfbfb;
+  --dialog-foot: #f3f3f3;
+  --shape-ghost: rgba(0, 0, 0, 0.09);
+  --good: #0f7b0f;
+  --bad: #c42b1c;
+  --good-bg: rgba(223, 246, 221, 0.9);
+  --bad-bg: rgba(253, 231, 233, 0.9);
+  --shadow: 0 8px 16px rgba(0, 0, 0, 0.14);
+  --shadow-dialog: 0 32px 64px rgba(0, 0, 0, 0.19), 0 2px 21px rgba(0, 0, 0, 0.15);
+  --toggle-off: rgba(0, 0, 0, 0.6);
+  color-scheme: light;
+}
+
+html.dark {
+  --text: #ffffff;
+  --sub: #c5c5c5;
+  --faint: #9a9a9a;
+  --page: #202020;
+  --card: rgba(255, 255, 255, 0.051);
+  --card-hover: rgba(255, 255, 255, 0.08);
+  --card-border: rgba(0, 0, 0, 0.1);
+  --line: rgba(255, 255, 255, 0.07);
+  --control: rgba(255, 255, 255, 0.061);
+  --control-hover: rgba(255, 255, 255, 0.084);
+  --control-press: rgba(255, 255, 255, 0.033);
+  --control-border: rgba(255, 255, 255, 0.07);
+  --control-border-bottom: rgba(255, 255, 255, 0.05);
+  --flyout: rgba(44, 44, 44, 0.97);
+  --flyout-border: rgba(0, 0, 0, 0.2);
+  --item-hover: rgba(255, 255, 255, 0.061);
+  --item-press: rgba(255, 255, 255, 0.04);
+  --smoke: rgba(0, 0, 0, 0.45);
+  --dialog: #2b2b2b;
+  --dialog-foot: #202020;
+  --shape-ghost: rgba(255, 255, 255, 0.1);
+  --good: #6ccb5f;
+  --bad: #ff99a4;
+  --good-bg: rgba(57, 61, 27, 0.6);
+  --bad-bg: rgba(68, 39, 38, 0.7);
+  --shadow: 0 8px 16px rgba(0, 0, 0, 0.26);
+  --shadow-dialog: 0 32px 64px rgba(0, 0, 0, 0.37), 0 2px 21px rgba(0, 0, 0, 0.3);
+  --toggle-off: rgba(255, 255, 255, 0.79);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--page);
+  color: var(--text);
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Meiryo UI", sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+html.mica, html.mica body { background: transparent; }
+
+body { overflow-y: auto; overflow-x: hidden; }
+
+::-webkit-scrollbar { width: 12px; }
+::-webkit-scrollbar-thumb {
+  background: transparent;
+  border: 4px solid transparent;
+  border-radius: 6px;
+  background-clip: content-box;
+}
+body:hover::-webkit-scrollbar-thumb { background-color: var(--faint); }
+
+.page { max-width: 760px; margin: 0 auto; padding: 28px 36px 40px; }
+
+h1 {
+  font-family: "Segoe UI Variable Display", "Segoe UI", "Yu Gothic UI", sans-serif;
+  font-size: 28px; line-height: 36px; font-weight: 600; margin: 0;
+}
+h2 { font-size: 14px; line-height: 20px; font-weight: 600; margin: 28px 0 8px 2px; }
+.lead { color: var(--sub); margin: 4px 0 0; }
+.small { font-size: 12px; line-height: 16px; color: var(--sub); }
+.note { font-size: 12px; line-height: 16px; color: var(--sub); margin: 8px 2px 0; }
+
+/* ---- cards and rows (like Windows 11 Settings) */
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.card + .card { margin-top: 4px; }
+.row {
+  display: flex; align-items: center; gap: 16px;
+  min-height: 68px; padding: 12px 16px 12px 20px;
+}
+.row + .row { border-top: 1px solid var(--line); }
+.row.compact { min-height: 52px; padding-top: 8px; padding-bottom: 8px; }
+.row .icon { width: 36px; height: 36px; flex: none; }
+.row .text { flex: 1; min-width: 0; }
+.row .title { display: block; }
+.row .desc { display: block; font-size: 12px; line-height: 16px; color: var(--sub); margin-top: 2px; }
+.row .end { flex: none; display: flex; align-items: center; gap: 8px; }
+
+/* ---- buttons */
+button {
+  font: inherit; color: var(--text);
+  min-height: 32px; padding: 5px 12px;
+  background: var(--control);
+  border: 1px solid var(--control-border);
+  border-bottom-color: var(--control-border-bottom);
+  border-radius: 4px;
+  cursor: default;
+  white-space: nowrap;
+}
+button:hover { background: var(--control-hover); }
+button:active { background: var(--control-press); color: var(--sub); border-bottom-color: var(--control-border); }
+button:focus-visible, .drop:focus-visible, .toggle:focus-visible, input:focus-visible, textarea:focus-visible, .link:focus-visible {
+  outline: 2px solid var(--text); outline-offset: 1px;
+}
+button.accent { background: var(--accent); color: var(--on-accent, #fff); border-color: rgba(255, 255, 255, 0.08); border-bottom-color: rgba(0, 0, 0, 0.4); }
+button.accent:hover { filter: brightness(1.08); }
+button.accent:active { filter: brightness(0.92); color: var(--on-accent, #fff); }
+button:disabled { opacity: 0.45; pointer-events: none; }
+button.quiet { background: transparent; border-color: transparent; }
+button.quiet:hover { background: var(--item-hover); }
+
+.link { color: var(--accent-text, var(--accent)); text-decoration: none; cursor: pointer; border-radius: 2px; }
+.link:hover { text-decoration: underline; }
+
+/* ---- a box that opens a menu */
+.drop {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 232px; text-align: left;
+}
+.drop .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drop.faint .label { color: var(--sub); }
+.drop svg { flex: none; width: 12px; height: 12px; opacity: 0.8; }
+
+/* ---- on/off switch */
+.toggle { display: inline-flex; align-items: center; gap: 12px; cursor: default; border-radius: 4px; }
+.toggle .state { min-width: 2.2em; text-align: right; color: var(--text); }
+.toggle .track {
+  position: relative; width: 40px; height: 20px; border-radius: 10px;
+  border: 1px solid var(--toggle-off); background: transparent;
+  transition: background 0.15s;
+}
+.toggle .knob {
+  position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 6px;
+  background: var(--toggle-off);
+  transition: left 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2), width 0.12s, background 0.15s;
+}
+.toggle:hover .knob { width: 14px; height: 14px; top: 2px; }
+.toggle.on .track { background: var(--accent); border-color: var(--accent); }
+.toggle.on .knob { left: 23px; background: var(--on-accent, #fff); }
+.toggle.on:hover .knob { left: 21px; }
+
+/* ---- menus (flyouts) */
+.menu {
+  position: fixed; z-index: 50; min-width: 200px; max-width: 340px;
+  padding: 4px; border-radius: 8px;
+  background: var(--flyout);
+  border: 1px solid var(--flyout-border);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(30px);
+  animation: menu-in 0.16s cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+@keyframes menu-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.menu .item {
+  display: flex; align-items: center; gap: 10px;
+  height: 32px; padding: 0 10px 0 8px; border-radius: 4px;
+  white-space: nowrap;
+}
+.menu .item:hover, .menu .item.open { background: var(--item-hover); }
+.menu .item:active { background: var(--item-press); }
+.menu .check { width: 16px; flex: none; display: flex; justify-content: center; color: var(--accent-text, var(--accent)); }
+.menu .item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.menu .item .hint { color: var(--faint); font-size: 12px; margin-left: 16px; }
+.menu .item .more { width: 12px; height: 12px; opacity: 0.7; }
+.menu .item.danger .name { color: var(--bad); }
+.menu .sep { height: 1px; background: var(--line); margin: 4px -4px; }
+
+/* ---- dialogs */
+.smoke {
+  position: fixed; inset: 0; z-index: 40; background: var(--smoke);
+  display: flex; align-items: center; justify-content: center;
+  animation: fade 0.15s ease-out;
+}
+@keyframes fade { from { opacity: 0; } }
+.dialog {
+  width: min(560px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow: auto;
+  background: var(--dialog); border-radius: 8px; border: 1px solid var(--flyout-border);
+  box-shadow: var(--shadow-dialog);
+  animation: dialog-in 0.25s cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+@keyframes dialog-in { from { opacity: 0; transform: scale(1.05); } }
+.dialog .body { padding: 24px; }
+.dialog h3 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 12px; }
+.dialog .foot { display: flex; gap: 8px; justify-content: flex-end; padding: 20px 24px; background: var(--dialog-foot); border-top: 1px solid var(--line); }
+.dialog .foot button { min-width: 120px; }
+.dialog .foot .spacer { flex: 1; }
+
+label.field { display: block; margin: 16px 0 6px; }
+input[type=text], textarea {
+  width: 100%; font: inherit; color: var(--text);
+  padding: 6px 10px; border-radius: 4px;
+  background: var(--control);
+  border: 1px solid var(--control-border); border-bottom: 1px solid var(--control-border-bottom);
+  user-select: text;
+}
+input[type=text]:focus, textarea:focus { outline: none; border-bottom: 2px solid var(--accent); padding-bottom: 5px; background: var(--dialog); }
+textarea { resize: vertical; min-height: 96px; }
+.keybox {
+  margin-top: 8px; padding: 18px; border-radius: 6px; text-align: center;
+  font-size: 20px; line-height: 28px; font-weight: 600;
+  background: var(--control); border: 1px dashed var(--control-border-bottom);
+}
+.keybox.empty { color: var(--faint); font-weight: 400; font-size: 14px; }
+
+/* ---- pictures of shapes */
+svg.shape { overflow: visible; }
+svg.shape .ghost { fill: none; stroke: var(--shape-ghost); stroke-linecap: round; stroke-linejoin: round; }
+svg.shape .ink { fill: none; stroke: var(--accent-text, var(--accent)); stroke-linecap: round; stroke-linejoin: round; }
+svg.shape .start { fill: var(--accent-text, var(--accent)); opacity: 0.55; }
+svg.shape .pen { fill: var(--accent-text, var(--accent)); }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 10px; border-radius: 12px; font-size: 12px; line-height: 20px;
+}
+.badge.good { background: var(--good-bg); color: var(--good); }
+.badge.bad { background: var(--bad-bg); color: var(--bad); }

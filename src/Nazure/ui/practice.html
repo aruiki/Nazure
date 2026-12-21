@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Nazure 練習</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  html, body { overflow: hidden; }
+  .wrap { display: grid; grid-template-columns: 1fr 280px; gap: 16px; height: 100vh; padding: 20px; }
+  .main { display: flex; flex-direction: column; min-width: 0; }
+  .ask { font-size: 26px; line-height: 34px; font-weight: 600; font-family: "Segoe UI Variable Display", "Segoe UI", "Yu Gothic UI", sans-serif; }
+  .ask .does { color: var(--accent-text); }
+  .how { color: var(--sub); margin: 6px 0 2px; }
+  .help { font-size: 12px; color: var(--faint); margin-bottom: 14px; }
+  .canvas {
+    flex: 1; border-radius: 8px; min-height: 200px;
+    background: var(--card); border: 1px solid var(--card-border);
+    display: grid; place-items: center; color: var(--faint); font-size: 12px;
+  }
+  .canvas span { opacity: .7; }
+  .bottom { display: flex; align-items: center; gap: 12px; margin-top: 14px; min-height: 34px; }
+  .result { flex: 1; color: var(--sub); }
+  .result.good { color: var(--good); font-weight: 600; }
+  .result.pop { animation: pop .3s ease-out; }
+  @keyframes pop { from { opacity: 0; transform: translateY(4px); } }
+  .side { overflow-y: auto; padding: 4px; }
+  .side .card { padding: 4px; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px; position: relative; }
+  .item:hover { background: var(--item-hover); }
+  .item.on { background: var(--item-hover); }
+  .item.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--accent); }
+  .item .t { flex: 1; min-width: 0; }
+  .item .n { font-weight: 600; }
+  .item .d { font-size: 12px; color: var(--sub); }
+  .item .c { font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
+  .item.done .c { color: var(--good); }
+  .meter { height: 3px; border-radius: 2px; background: var(--line); margin-top: 4px; overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+  .item.done .meter i { background: var(--good); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="main">
+    <div class="ask" id="ask"></div>
+    <div class="how" id="how"></div>
+    <div class="help">下の場所で描いて、描き終わったらその場で左クリック。描き損じたら右クリックで捨てます。</div>
+    <div class="canvas" id="canvas"><span>ここで描きます</span></div>
+    <div class="bottom">
+      <div class="result" id="result"></div>
+      <button id="next">次の形へ →</button>
+    </div>
+  </div>
+  <div class="side"><div class="card" id="list"></div></div>
+</div>
+<script src="common.js"></script>
+<script>
+"use strict";
+let last = "";
+nazure.on("state", m => {
+  const ask = document.getElementById("ask");
+  ask.replaceChildren("「", m.name, "」を描いてください（", el("span", { class: "does", text: m.does }), "）");
+  document.getElementById("how").textContent = "書き方：" + m.how;
+  const r = document.getElementById("result");
+  r.className = "result" + (m.tone === "good" ? " good" : "") + (m.result && m.result !== last ? " pop" : "");
+  r.textContent = m.result;
+  last = m.result;
+  const list = document.getElementById("list");
+  list.replaceChildren(...m.items.map((it, i) => {
+    const done = it.goal && it.count >= it.goal;
+    return el("div", { class: "item" + (i === m.index ? " on" : "") + (done ? " done" : ""), onclick: () => nazure.send({ type: "select", index: i }) },
+      shapeSvg(it.path, { size: 26, width: 2 }),
+      el("div", { class: "t" }, el("div", {}, el("span", { class: "n", text: it.name }), "　", el("span", { class: "d", text: it.does })),
+        it.goal ? el("div", { class: "meter" }, el("i", { style: `width:${Math.min(100, it.count / it.goal * 100)}%` })) : null),
+      el("span", { class: "c", text: it.goal ? `${it.count} / ${it.goal}` : `${it.count}` }));
+  }));
+});
+const canvas = document.getElementById("canvas");
+canvas.addEventListener("mousedown", e => {
+  if (e.button === 0) nazure.send({ type: "click", button: "left" });
+  else if (e.button === 2) nazure.send({ type: "click", button: "right" });
+});
+document.getElementById("next").addEventListener("click", () => nazure.send({ type: "next" }));
+</script>
+</body>
+</html>

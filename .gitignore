@@ -8,3 +8,4 @@ data/
 _data/
 installer/obj/
 installer/out/
+__pycache__/

@@ -37,6 +37,7 @@
         <RegistryValue Root="HKCU" Key="Software\Nazure" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
         <File Id="NazureExe" Source="$(PublishDir)\Nazure.exe" />
         <File Id="LetterModel" Source="$(PublishDir)\letter-model.json" />
+        <File Id="EverydaySequences" Source="$(PublishDir)\everyday-sequences.json" />
         <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
         <RemoveFolder Id="RemoveProgramsDir" Directory="ProgramsDir" On="uninstall" />
       </Component>

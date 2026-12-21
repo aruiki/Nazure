@@ -112,3 +112,11 @@ tests/E2E/bin/Release/net10.0-windows/E2E.exe tests/e2e-result.txt docs/toast.pn
 - 同梱のモデル（`src/Nazure/letter-model.json`）は、練習しない人向けに合成だけで学習した synth6（基準 0.98）。作者に合わせた v8 は `_data/` と作者の `%LOCALAPPDATA%\Nazure` にだけ置く。retrain.ps1 は作者用で、作ったモデルを `%LOCALAPPDATA%\Nazure` に入れる
 - 2 回目の起動（スタートメニューなど）は、動いている方に設定の窓を出させて終わる。インストーラーやサインアウトの「閉じて」には隠し窓がすぐ応じる（応じないと 30 秒待たされる）
 - 12/21 確かめたこと：静かに入れる（19 秒）→ 起動して使い方の窓 → スタートメニューから設定の窓 → アンインストール（2 秒）で、プログラム・フォルダ・スタートメニュー・自動開始がすべて消え、設定は残る
+
+## 0.2.0：文字の追加・操作の追加・自分の形・画面の作り直し
+
+- 文字に S（保存）と A（すべて選択、横棒なし）を足した。W・Z・N・L は、終わりの部分がほかの文字（V・＜）やふつうの移動と同じ形になるので見送った
+- 合成だけで学習した synth7（8 文字、`_data/model-synth7.json`、学習 14 分）。基準 0.98 で普段の動きの誤作動 1 時間 1.9 回（synth6 は 2.1 回）。うち S 0.1 回、A 0.4 回。合成の当たり S 94%、A 89%。手書き（C・V ほか 93 回）の成績は synth6 とほぼ同じ（`_data/eval7.log`、`_data/synth-eval-7.log`）。同梱のモデルを synth7 に替えた
+- 操作：文章の入力（`text`、Unicode で送る）、回数（`repeat`、音量用）、アプリごとの設定（`apps`、`off: true` でそのアプリでは止める）
+- 自分の形（`CustomShapes.cs`）。最初は描いた形との近さ（32 点の平均距離）で見分けようとしたが、普段の動きと区別できなかった（普段の誤作動を 4 時間に 1 回に抑えると、手書きの C・V がほとんど当たらない）。そこで「手を止めてから止めるまでの動きの、向き（8 方向）の並び」で見分ける。`tools/make_sequences.py` が Boğaziçi の 19 人・569 時間でその並びを数えて `everyday-sequences.json`（27 kB）に置き、登録のときに 1 時間あたりの回数を出す。3 つ以上の向きの並びはほとんどが 4 時間に 1 回未満、4 つ以上はさらに少ない。C# と Python の並びは実データ 3004 件で全部一致（`DetectorTests sequences`）
+- 画面を WebView2（HTML と CSS、`src/Nazure/ui/`、プログラムに埋め込み）で作り直した。Windows 11 の Mica、明るい／暗い、アクセント色に合わせる。窓と画面は JSON のメッセージでやりとりする（`WebWindow.cs`）。開発用に `--preview-settings <config.json>`（環境変数 `NAZURE_PREVIEW_WINDOW=guide|practice`、`NAZURE_PREVIEW_JS`、`NAZURE_DEVTOOLS=1`）

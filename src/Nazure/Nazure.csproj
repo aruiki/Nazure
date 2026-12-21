@@ -9,15 +9,23 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>Nazure</AssemblyName>
     <RootNamespace>Nazure</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Product>Nazure</Product>
     <Description>Nazure: mouse gestures without buttons</Description>
     <Copyright>GPL-2.0</Copyright>
+    <!-- WebView2 also ships a WPF control we do not use -->
+    <NoWarn>$(NoWarn);MSB3277</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <None Include="letter-model.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="everyday-sequences.json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="ui\*.*" LogicalName="ui/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
   </ItemGroup>
 
 </Project>
