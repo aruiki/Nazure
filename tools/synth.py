@@ -72,19 +72,36 @@ def deg(a):
     return a * math.pi / 180
 
 
-def letter_plan(kind, rng):
+def letter_plan(kind, rng, approach=None):
     """Returns a list of (direction_start_deg, direction_end_deg, relative_length) for the letter.
     Screen y points down: 0 = right, 90 = down, 180 = left, -90 = up."""
     j = lambda s: rng.normal(0, s)
     if kind == "letterC":
-        # from the right side, heading up, over the top, down the left and back right along the
-        # bottom: most of a full turn, counter-clockwise on screen
-        sweep = rng.uniform(250, 420)
-        start = -110 + j(25)
-        n = int(rng.integers(1, 4))
-        cuts = np.sort(rng.uniform(0.3, 0.7, n - 1)) if n > 1 else []
-        marks = [0.0, *cuts, 1.0]
-        return [(start - sweep * a, start - sweep * b, b - a) for a, b in zip(marks, marks[1:])]
+        # counter-clockwise on screen, drawn one of two ways
+        if approach is None:
+            # the textbook way, from any direction: from the right side heading up, over the top,
+            # down the left and back right along the bottom, sometimes closing into a loop
+            sweep = rng.uniform(250, 420)
+            start = -110 + j(25)
+            n = int(rng.integers(1, 4))
+            cuts = np.sort(rng.uniform(0.3, 0.7, n - 1)) if n > 1 else []
+            marks = [0.0, *cuts, 1.0]
+            return [(start - sweep * a, start - sweep * b, 0.5) for a, b in zip(marks, marks[1:])]
+        # carried on from the move in (from below heading up, or from the left heading right): a small
+        # hairpin over the top, then a wide bowl down the left and along the bottom
+        a0 = approach
+        end = -40 + j(35)  # the bottom of the bowl often swings up at the end
+        sweep = (a0 - end) % 360
+        if sweep < 200:
+            sweep += 360
+        sweep = min(sweep, 430)
+        top = sweep * rng.uniform(0.3, 0.45)
+        r_top, r_bowl = rng.uniform(0.08, 0.16), rng.uniform(0.28, 0.42)
+        plan = [(a0, a0 - top, r_top), (a0 - top, a0 - sweep, r_bowl)]
+        if rng.random() < 0.3:
+            h = a0 - sweep
+            plan.append((h, h - rng.uniform(20, 50), rng.uniform(0.06, 0.12)))
+        return plan
     if kind == "letterV":
         a = 62 + j(12)
         b = -62 + j(12)
@@ -132,7 +149,11 @@ def letter_plan(kind, rng):
 
 def gesture(kind, rng, scale=1.0, travel=True):
     """One gesture as (t, x, y) int arrays, with a travel-in before and a rest after (no samples)."""
-    plan = letter_plan(kind, rng)
+    approach = None
+    if kind == "letterC" and travel and rng.random() < 0.5:
+        # carried on from the move in, which comes mostly from below or from the left
+        approach = -90 + rng.normal(0, 30) if rng.random() < 0.6 else -15 + rng.normal(0, 25)
+    plan = letter_plan(kind, rng, approach)
     shake = kind.startswith("shake")
     size = rng.uniform(25, 90) if shake else float(np.exp(rng.uniform(math.log(60), math.log(260))))
     size *= scale
@@ -142,9 +163,15 @@ def gesture(kind, rng, scale=1.0, travel=True):
     if travel:
         # flow in from somewhere: one stroke ending at the letter's start, overlapping it (no rest)
         dist = rng.uniform(30, 400) * scale
-        th = rng.uniform(-math.pi, math.pi)
+        if approach is None:
+            th = rng.uniform(-math.pi, math.pi)
+            th1 = th + deg(rng.normal(0, 25))
+        else:
+            # the letter carries straight on from the move in
+            th1 = deg(approach + rng.normal(0, 8))
+            th = th1 + deg(rng.normal(0, 20))
         dur = rng.uniform(0.2, 0.6)
-        strokes.append(make_stroke(0.0, dur, dist, th, th + deg(rng.normal(0, 25)), rng))
+        strokes.append(make_stroke(0.0, dur, dist, th, th1, rng))
         rest = rng.random() < 0.25
         # the hand has mostly slowed down by the time the letter starts
         t = dur * (rng.uniform(1.1, 1.5) if rest else rng.uniform(0.9, 1.15))
@@ -154,17 +181,22 @@ def gesture(kind, rng, scale=1.0, travel=True):
         D = size * rel * (arc_length_for(1.0, sweep) if not shake else 1.0)
         if kind.startswith("circle"):
             D = size * math.pi * abs(b - a) / 360
-        elif kind == "letterC" or (kind == "letterD" and abs(b - a) > 90):
+        elif kind == "letterC":
+            # round parts: rel is the radius as a share of the letter's size
+            D = size * rel * abs(sweep)
+        elif kind == "letterD" and abs(b - a) > 90:
             # round parts: along a circle about as wide as the letter
-            D = size * 0.5 * abs(sweep) * (1.0 if kind == "letterC" else rel / 1.75)
+            D = size * 0.5 * abs(sweep) * rel / 1.75
         dur = (0.16 + 0.0016 * D / scale) / speed
         if letter:
             dur *= 0.5  # letters are dashed off: about 0.3-0.7 s for the whole letter
+        if kind == "letterC" and n_done == 0:
+            dur *= 0.7  # the hairpin over the top is taken without slowing down much
         if shake:
             dur = rng.uniform(0.07, 0.13) / speed
         last = n_done == len(plan) - 1
         # the last stroke of a letter stops short (narrow speed profile), the hand does not drift to a halt
-        strokes.append(make_stroke(t, dur, D, deg(a), deg(b), rng, rng.uniform(0.12, 0.24) if letter and last else None))
+        strokes.append(make_stroke(t, dur, D, deg(a), deg(b), rng, rng.uniform(0.12, 0.24) if letter and last and kind != "letterC" else None))
         # the next stroke starts before this one ends: smooth corners (shakes barely overlap, or they cancel out)
         sharp = kind in ("letterV", "letterX", "chevronLeft", "chevronRight")
         t += dur * (rng.uniform(0.9, 1.05) if shake else rng.uniform(0.6, 0.85) if sharp else rng.uniform(0.65, 0.9))
