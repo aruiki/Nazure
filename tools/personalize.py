@@ -179,9 +179,12 @@ def examples_cache(base, attempts, seed=5, copies=40):
 
 def replay_set(base, path, rng, boun):
     """Base training data, smaller: built once and cached."""
+    # a cache built for another set of letters would teach the new ones as 'not a letter'
     if os.path.exists(path):
         d = np.load(path)
-        return d["X"], d["Y"], d["W"]
+        if "classes" in d and list(d["classes"]) == gm.CLASSES:
+            return d["X"], d["Y"], d["W"]
+        log("  replay: cache is for other letters, building it again")
     t0 = time.time()
     ev = tr.Everyday(boun, tr.TRAIN_USERS)
     Xp, Yp, Wp = tr.positives(500, rng, ev)
@@ -198,7 +201,7 @@ def replay_set(base, path, rng, boun):
     X = np.stack(Xp + Xn + hard)
     Y = np.array(Yp + [0] * (len(Xn) + len(hard)))
     W = np.array(Wp + [1.0] * len(Xn) + [3.0] * len(hard), np.float32)
-    np.savez_compressed(path, X=X, Y=Y, W=W)
+    np.savez_compressed(path, X=X, Y=Y, W=W, classes=np.array(gm.CLASSES))
     return X, Y, W
 
 

@@ -9,7 +9,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>Nazure</AssemblyName>
     <RootNamespace>Nazure</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Product>Nazure</Product>
     <Description>Nazure: mouse gestures without buttons</Description>

@@ -26,6 +26,8 @@ $out = Join-Path $work "model-$stamp.json"
 python (Join-Path $PSScriptRoot "personalize.py") $data (Join-Path $work "model-synth7.json") (Join-Path $work "boun\npz") $out `
     --mine-with (Join-Path $work "model-synth7.json") --final $Weight $Threshold --per $PerLetter
 if ($LASTEXITCODE -ne 0) { throw "personalize.py failed" }
+python (Join-Path $PSScriptRoot "check_model.py") $out (Join-Path $work "boun\npz")
+if ($LASTEXITCODE -ne 0) { throw "新しいモデルは見つけられない文字があるので、入れ替えません: $out" }
 
 Copy-Item $current (Join-Path $work "letter-model-before-$stamp.json")
 Copy-Item $out (Join-Path $home2 "letter-model.json") -Force

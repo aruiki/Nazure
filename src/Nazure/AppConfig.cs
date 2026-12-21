@@ -156,16 +156,33 @@ public sealed class AppConfig
     public static string DefaultPath => Path.Combine(Home, "config.json");
 
     /// <summary>Loads the config, writing the defaults first if the file does not exist yet.</summary>
+    /// <summary>Which version's default actions this file has seen. A file from before 0.2.0 has none
+    /// (0): it gets the letters added since (S, A), unless the person already set them.</summary>
+    public int DefaultsVersion { get; set; }
+    const int CurrentDefaults = 2;
+    static readonly string[] AddedIn2 = ["letterS", "letterA"];
+
+    void AddNewDefaults()
+    {
+        if (DefaultsVersion >= CurrentDefaults) return;
+        var defaults = new AppConfig().Actions;
+        foreach (var key in AddedIn2)
+            if (!Actions.ContainsKey(key) && defaults.TryGetValue(key, out var a)) Actions[key] = a;
+        DefaultsVersion = CurrentDefaults;
+    }
+
     public static AppConfig Load(string path)
     {
         if (!File.Exists(path))
         {
-            var fresh = new AppConfig();
+            var fresh = new AppConfig { DefaultsVersion = CurrentDefaults };
             fresh.Save(path);
             return fresh;
         }
         var json = File.ReadAllText(path);
-        return JsonSerializer.Deserialize<AppConfig>(json, JsonOptions) ?? new AppConfig();
+        var config = JsonSerializer.Deserialize<AppConfig>(json, JsonOptions) ?? new AppConfig { DefaultsVersion = CurrentDefaults };
+        config.AddNewDefaults();
+        return config;
     }
 
     public void Save(string path)

@@ -120,3 +120,9 @@ tests/E2E/bin/Release/net10.0-windows/E2E.exe tests/e2e-result.txt docs/toast.pn
 - 操作：文章の入力（`text`、Unicode で送る）、回数（`repeat`、音量用）、アプリごとの設定（`apps`、`off: true` でそのアプリでは止める）
 - 自分の形（`CustomShapes.cs`）。最初は描いた形との近さ（32 点の平均距離）で見分けようとしたが、普段の動きと区別できなかった（普段の誤作動を 4 時間に 1 回に抑えると、手書きの C・V がほとんど当たらない）。そこで「手を止めてから止めるまでの動きの、向き（8 方向）の並び」で見分ける。`tools/make_sequences.py` が Boğaziçi の 19 人・569 時間でその並びを数えて `everyday-sequences.json`（27 kB）に置き、登録のときに 1 時間あたりの回数を出す。3 つ以上の向きの並びはほとんどが 4 時間に 1 回未満、4 つ以上はさらに少ない。C# と Python の並びは実データ 3004 件で全部一致（`DetectorTests sequences`）
 - 画面を WebView2（HTML と CSS、`src/Nazure/ui/`、プログラムに埋め込み）で作り直した。Windows 11 の Mica、明るい／暗い、アクセント色に合わせる。窓と画面は JSON のメッセージでやりとりする（`WebWindow.cs`）。開発用に `--preview-settings <config.json>`（環境変数 `NAZURE_PREVIEW_WINDOW=guide|practice`、`NAZURE_PREVIEW_JS`、`NAZURE_DEVTOOLS=1`）
+
+## 0.2.1：S・A が出ない不具合
+
+- 手に合わせる学習（`personalize.py`）が、6 文字のころに作った練習用データ（`_data/replay-cache.npz`）を使い回していた。その中で S・A は「文字ではない」とされていたので、作ったモデルは S・A を 0%、D を 24% しか見つけなかった。キャッシュに文字の一覧を入れ、違えば作り直す
+- `tools/check_model.py`：合成の文字を各 120 回、普段の動きのあとに描いて判定し、見つける割合が 6 割を切る文字があれば止める。`retrain.ps1` は入れ替えの前にこれを通す
+- 前の版の設定ファイルには、新しい文字（S・A）の操作が入らなかった。`defaultsVersion` を持たせ、古い設定には足りない既定を足す（本人が決めたものは変えない）
