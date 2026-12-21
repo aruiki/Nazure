@@ -16,7 +16,7 @@
 <p align="center">
   <img src="docs/demo.gif" width="640" alt="文字を選んで C を描くとコピー、V を描くと貼り付け、＜ を描くと元に戻す">
 </p>
-<p align="center"><sub>説明のために動きを薄い線で描いています。実際には線は出ず、カーソルの横に「コピー」のように小さく出るだけです。</sub></p>
+<p align="center"><sub>動きが分かるように、ここでは線を描いています。<br>実際の画面には線は出ず、押しておくキーもありません。Windows の普段の操作と同じ感覚で使えます。</sub></p>
 
 ## こんな人に
 
@@ -125,6 +125,7 @@ GPL-2.0。誰でも自由に使い、直し、配れます。
 ## English
 
 Nazure is a Windows tool for mouse gestures **without holding any button**: draw a letter and stop.
+In real use there is no trail on screen and no trigger key; it feels like part of Windows.
 C copies, V pastes, X cuts, D deletes, < undoes, > redoes (the letters match the keyboard shortcuts).
 A small learned model spots the letters in ordinary mouse motion and stays quiet during normal use.
 Install with one per-user `.msi` from [Releases](https://github.com/aruiki/Nazure/releases/latest) (no admin rights, .NET included). The interface is in Japanese for now.
